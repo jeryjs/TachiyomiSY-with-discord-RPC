@@ -31,6 +31,7 @@ fun EditTextPreferenceWidget(
     subtitle: String?,
     icon: ImageVector?,
     value: String,
+    allowEmpty: Boolean = false,
     // SY -->
     widget: @Composable (() -> Unit)? = null,
     // SY <--
@@ -62,7 +63,7 @@ fun EditTextPreferenceWidget(
                     value = textFieldValue,
                     onValueChange = { textFieldValue = it },
                     trailingIcon = {
-                        if (textFieldValue.text.isBlank()) {
+                        if (textFieldValue.text.isBlank() && !allowEmpty) {
                             Icon(imageVector = MaterialSymbols.RoundedFilled.Error, contentDescription = null)
                         } else {
                             IconButton(onClick = { textFieldValue = TextFieldValue("") }) {
@@ -70,7 +71,7 @@ fun EditTextPreferenceWidget(
                             }
                         }
                     },
-                    isError = textFieldValue.text.isBlank(),
+                    isError = textFieldValue.text.isBlank() && !allowEmpty,
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -80,7 +81,7 @@ fun EditTextPreferenceWidget(
             ),
             confirmButton = {
                 TextButton(
-                    enabled = textFieldValue.text != value && textFieldValue.text.isNotBlank(),
+                    enabled = textFieldValue.text != value && (textFieldValue.text.isNotBlank() || allowEmpty),
                     onClick = {
                         scope.launch {
                             if (onConfirm(textFieldValue.text)) {

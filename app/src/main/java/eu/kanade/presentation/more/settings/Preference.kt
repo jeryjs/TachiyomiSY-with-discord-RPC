@@ -141,6 +141,7 @@ sealed class Preference {
             override val title: String,
             override val subtitle: String? = "%s",
             override val visible: Boolean = true,
+            val allowEmpty: Boolean = false,
             override val onValueChanged: suspend (value: String) -> Boolean = { true },
         ) : PreferenceItem<String, Boolean>() {
             override val icon: ImageVector? = null

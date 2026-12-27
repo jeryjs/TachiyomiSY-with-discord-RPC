@@ -380,8 +380,7 @@ class MainActivity : BaseActivity() {
                     connectionsPreferences.discordRPCStatus().changes()
                         .drop(1)
                         .onEach {
-                            DiscordRPCService.stop(this@MainActivity.applicationContext, 0L)
-                            DiscordRPCService.start(this@MainActivity.applicationContext)
+                            DiscordRPCService.restart(this@MainActivity.applicationContext)
                             DiscordRPCService.setScreen(this@MainActivity, DiscordScreen.MORE)
                         }.launchIn(this)
                 }

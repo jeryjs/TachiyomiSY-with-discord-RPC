@@ -8,6 +8,7 @@ import eu.kanade.domain.connections.service.ConnectionsPreferences
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.connections.ConnectionsManager
 import eu.kanade.tachiyomi.data.connections.discord.DiscordAccount
+import eu.kanade.tachiyomi.data.connections.discord.DiscordRPCService
 import eu.kanade.tachiyomi.ui.base.activity.BaseActivity
 import eu.kanade.tachiyomi.util.system.toast
 import tachiyomi.i18n.MR
@@ -93,6 +94,9 @@ class DiscordLoginActivity : BaseActivity() {
                 "Discord",
                 "Logged In",
             )
+            if (connectionsPreferences.enableDiscordRPC().get()) {
+                DiscordRPCService.restart(this)
+            }
             toast(MR.strings.login_success)
         }
         applicationInfo.dataDir.let { File("$it/app_webview/").deleteRecursively() }

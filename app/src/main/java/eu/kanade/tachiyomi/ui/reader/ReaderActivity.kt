@@ -189,6 +189,9 @@ class ReaderActivity : BaseActivity() {
     private var menuToggleToast: Toast? = null
     private var readingModeToast: Toast? = null
 
+    private var discordChapterId: Long? = null
+    private var discordChapterStartTime: Long = 0L
+
     // SY -->
     private val displayRefreshHost by lazy { DisplayRefreshHost(readerPreferences) }
     // SY <--
@@ -1520,6 +1523,11 @@ class ReaderActivity : BaseActivity() {
             viewModel.viewModelScope.launch(Dispatchers.IO) {
                 if (!exitingReader) {
                     val currentChapter = viewModel.state.value.currentChapter?.chapter
+                    // Track when the current chapter was opened for the reading timer option
+                    if (currentChapter?.id != discordChapterId || discordChapterStartTime == 0L) {
+                        discordChapterId = currentChapter?.id
+                        discordChapterStartTime = System.currentTimeMillis()
+                    }
                     DiscordRPCService.setReaderActivity(
                         context = this@ReaderActivity,
                         ReaderData(
@@ -1533,6 +1541,7 @@ class ReaderActivity : BaseActivity() {
                             } else {
                                 currentChapter?.chapterNumber.toString()
                             },
+                            startTimestamp = discordChapterStartTime,
                         ),
                     )
                 } else {

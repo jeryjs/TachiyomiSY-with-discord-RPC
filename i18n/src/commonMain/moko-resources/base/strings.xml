@@ -617,6 +617,8 @@
     <string name="pref_discord_watching_variant_title">Show manga title as status</string>
     <string name="pref_discord_watching_variant_summary">Show "Watching &lt;title&gt;" instead of "Playing TachiyomiSY" while reading</string>
     <string name="pref_discord_custom_message">Custom message</string>
+    <string name="pref_discord_show_timestamp_title">Reading timer</string>
+    <string name="pref_discord_show_timestamp_summary">Count elapsed time from when the chapter was opened</string>
     <string name="pref_discord_status">Discord Status</string>
     <string name="pref_discord_dnd">⛔ Do Not Disturb</string>
     <string name="pref_discord_idle">🌙 Idle</string>

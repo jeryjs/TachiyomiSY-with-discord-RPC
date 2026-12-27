@@ -97,6 +97,7 @@ object SettingsDiscordScreen : SearchableSettings {
         val useChapterTitlesPref = connectionsPreferences.useChapterTitles()
         val watchingVariantPref = connectionsPreferences.discordRPCWatchingVariant()
         val customMessagePref = connectionsPreferences.discordCustomMessage()
+        val showTimestampPref = connectionsPreferences.discordShowTimestamp()
         val discordRPCStatus = connectionsPreferences.discordRPCStatus()
 
         val enableDRPC by enableDRPCPref.collectAsState()
@@ -137,6 +138,11 @@ object SettingsDiscordScreen : SearchableSettings {
                         preference = customMessagePref,
                         title = stringResource(MR.strings.pref_discord_custom_message),
                         allowEmpty = true,
+                    ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = showTimestampPref,
+                        title = stringResource(MR.strings.pref_discord_show_timestamp_title),
+                        subtitle = stringResource(MR.strings.pref_discord_show_timestamp_summary),
                     ),
                     Preference.PreferenceItem.SwitchPreference(
                         preference = useChapterTitlesPref,

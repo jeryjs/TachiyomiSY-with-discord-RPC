@@ -42,6 +42,8 @@ class ConnectionsPreferences(
 
     fun discordCustomMessage() = preferenceStore.getString("pref_discord_rpc_custom_message", "")
 
+    fun discordShowTimestamp() = preferenceStore.getBoolean("pref_discord_rpc_show_timestamp", false)
+
     fun discordAccounts() = preferenceStore.getString("discord_accounts", "")
 
     companion object {

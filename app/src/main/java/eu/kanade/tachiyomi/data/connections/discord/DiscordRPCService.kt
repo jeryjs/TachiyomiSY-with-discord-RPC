@@ -220,13 +220,23 @@ class DiscordRPCService : Service() {
 
             val imageUrl = readerData.thumbnailUrl ?: discordScreen.imageUrl
 
+            // When enabled, count elapsed time from when the chapter was opened
+            val timestampStart = if (
+                connectionsPreferences.discordShowTimestamp().get() &&
+                discordScreen == DiscordScreen.MANGA
+            ) {
+                readerData.startTimestamp ?: since
+            } else {
+                since
+            }
+
             rpc!!.updateRPC(
                 activity = Activity(
                     name = name,
                     details = details,
                     state = state,
                     type = if (statusTitle != null) ACTIVITY_TYPE_WATCHING else ACTIVITY_TYPE_PLAYING,
-                    timestamps = Activity.Timestamps(start = since),
+                    timestamps = Activity.Timestamps(start = timestampStart),
                     assets = Activity.Assets(
                         largeImage = "mp:$imageUrl",
                         smallImage = "mp:${DiscordScreen.APP.imageUrl}",
@@ -298,6 +308,7 @@ class DiscordRPCService : Service() {
                         mangaTitle = mangaTitle,
                         chapterTitle = chapterTitle,
                         thumbnailUrl = mangaThumbnail,
+                        startTimestamp = readerData.startTimestamp,
                     ),
                 )
             }

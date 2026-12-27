@@ -158,6 +158,7 @@ data class ReaderData(
     val chapterNumber: Pair<Float, Int> = Pair(0f, 0),
     val chapterTitle: String? = null,
     val thumbnailUrl: String? = null,
+    val startTimestamp: Long? = null,
 )
 
 // Enum class for standard Rich Presence in-app screens

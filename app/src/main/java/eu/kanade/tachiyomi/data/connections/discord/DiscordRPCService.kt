@@ -20,7 +20,6 @@ import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.connections.ConnectionsManager
 import eu.kanade.tachiyomi.data.notification.NotificationReceiver
 import eu.kanade.tachiyomi.data.notification.Notifications
-import eu.kanade.tachiyomi.network.GET
 import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.util.system.notificationBuilder
@@ -30,10 +29,12 @@ import exh.log.xLogI
 import exh.log.xLogW
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
 import mihon.app.di.appGraph
 import mihon.core.metro.AppCoroutineScope
 import tachiyomi.domain.category.interactor.GetCategories
@@ -261,6 +262,18 @@ class DiscordRPCService : Service() {
         /** Deciding whether to show a screen and sending it must not be split by another update. */
         private val presenceLock = Mutex()
 
+        private const val THUMBNAIL_CACHE_SIZE = 50
+
+        private val json = Json {
+            encodeDefaults = true
+            allowStructuredMapKeys = true
+            ignoreUnknownKeys = true
+        }
+
+        private val thumbnailScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+        private val thumbnails = DiscordThumbnailCache(thumbnailScope, THUMBNAIL_CACHE_SIZE)
+
         const val ACTION_DISCORD_TOGGLE_PAUSE_RESUME = "eu.kanade.tachiyomi.action.DISCORD_RPC_TOGGLE_PAUSE_RESUME"
         const val ACTION_DISCORD_SET_STATUS = "eu.kanade.tachiyomi.action.DISCORD_RPC_SET_STATUS"
 
@@ -346,6 +359,39 @@ class DiscordRPCService : Service() {
             } else if (token.isBlank()) {
                 xLogW("Discord RPC not started due to missing token")
                 connectionsPreferences.enableDiscordRPC().set(false)
+            }
+        }
+
+        private fun getRPCExternalAsset(): RPCExternalAsset {
+            val networkService: NetworkHelper by injectLazy()
+            return RPCExternalAsset(
+                applicationId = RICH_PRESENCE_APPLICATION_ID,
+                token = connectionsPreferences.connectionsToken(Injekt.get<ConnectionsManager>().discord).get(),
+                client = networkService.client,
+                json = json,
+            )
+        }
+
+        private suspend fun getDiscordThumbnail(
+            rpcExternalAsset: RPCExternalAsset,
+            thumbnailUrl: String?,
+            incognito: Boolean,
+        ): String? {
+            if (incognito || thumbnailUrl == null) return null
+            return thumbnails.get(thumbnailUrl) { requestDiscordThumbnail(rpcExternalAsset, thumbnailUrl) }
+        }
+
+        private suspend fun requestDiscordThumbnail(
+            rpcExternalAsset: RPCExternalAsset,
+            thumbnailUrl: String,
+        ): String? {
+            return try {
+                rpcExternalAsset.getDiscordUri(thumbnailUrl)
+                    ?.takeIf { !it.contains("external/Not Found") }
+                    ?.removePrefix("mp:")
+            } catch (e: Exception) {
+                xLogE("Error getting Discord URI: ${e.message}")
+                null
             }
         }
 
@@ -453,22 +499,12 @@ class DiscordRPCService : Service() {
             }
 
             withContext(Dispatchers.IO) {
-                val networkService: NetworkHelper by injectLazy()
-                val client = networkService.client
-                val response = if (!discordIncognito) {
-                    try {
-                        client.newCall(GET("https://kizzy-api.cjjdxhdjd.workers.dev/image?url=${readerData.thumbnailUrl}")).execute()
-                    } catch (e: Throwable) {
-                        null
-                    }
-                } else {
-                    null
-                }
-
-                val mangaThumbnail = response?.body?.string()
-                    ?.takeIf { !it.contains("external/Not Found") }
-                    ?.substringAfter("\"id\": \"")?.substringBefore("\"}")
-                    ?.split("external/")?.getOrNull(1)?.let { "external/$it" }
+                val rpcExternalAsset = getRPCExternalAsset()
+                val mangaThumbnail = getDiscordThumbnail(
+                    rpcExternalAsset = rpcExternalAsset,
+                    thumbnailUrl = readerData.thumbnailUrl,
+                    incognito = discordIncognito,
+                )
 
                 setScreen(
                     context = context,

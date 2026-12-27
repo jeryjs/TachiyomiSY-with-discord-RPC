@@ -10,7 +10,7 @@ import tachiyomi.i18n.MR
 const val RICH_PRESENCE_TAG = "discord_rpc"
 
 // Constant for application id
-private const val RICH_PRESENCE_APPLICATION_ID = "1229438545437921392"
+internal const val RICH_PRESENCE_APPLICATION_ID = "1229438545437921392"
 
 // Constant for buttons list
 private val RICH_PRESENCE_BUTTONS = null

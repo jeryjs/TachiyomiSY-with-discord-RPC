@@ -619,6 +619,8 @@
     <string name="pref_discord_custom_message">Custom message</string>
     <string name="pref_discord_show_timestamp_title">Reading timer</string>
     <string name="pref_discord_show_timestamp_summary">Count elapsed time from when the chapter was opened</string>
+    <string name="discord_rpc_login_rejected">Discord rejected the Rich Presence login. Please log in again.</string>
+    <string name="discord_rpc_connection_refused">Discord refused the Rich Presence connection (%1$d).</string>
     <string name="pref_discord_status">Discord Status</string>
     <string name="pref_discord_dnd">⛔ Do Not Disturb</string>
     <string name="pref_discord_idle">🌙 Idle</string>

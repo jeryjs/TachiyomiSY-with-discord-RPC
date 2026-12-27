@@ -29,7 +29,18 @@ sealed interface DiscordWebSocket : CoroutineScope {
 
 open class DiscordWebSocketImpl(
     private val token: String,
+    private val onRejected: (code: Int) -> Unit = {},
 ) : DiscordWebSocket {
+
+    companion object {
+        internal const val CLOSE_AUTHENTICATION_FAILED = 4004
+
+        /**
+         * Close codes after which Discord doesn't want clients to reconnect: authentication failed,
+         * invalid shard, sharding required, invalid API version, invalid intents, disallowed intents.
+         */
+        private val FATAL_CLOSE_CODES = setOf(CLOSE_AUTHENTICATION_FAILED, 4010, 4011, 4012, 4013, 4014)
+    }
 
     private val json = Json {
         encodeDefaults = true
@@ -50,6 +61,9 @@ open class DiscordWebSocketImpl(
     private var webSocket: WebSocket? = client.newWebSocket(request, Listener())
 
     private var connected = false
+
+    @Volatile
+    private var closed = false
 
     override val coroutineContext: CoroutineContext
         get() = SupervisorJob() + Dispatchers.Default
@@ -72,6 +86,9 @@ open class DiscordWebSocketImpl(
     }
 
     override fun close() {
+        if (closed) return
+        closed = true
+        connected = false
         webSocket?.send(
             json.encodeToString(
                 Presence.Response(
@@ -81,14 +98,14 @@ open class DiscordWebSocketImpl(
             ),
         )
         webSocket?.close(4000, "Interrupt")
-        connected = false
     }
 
     override suspend fun sendActivity(presence: Presence) {
-        // TODO : Figure out a better way to wait for socket to be connected to account
-        while (!connected) {
+        // Wait for the socket to be connected, but don't hang forever if it was closed or rejected
+        while (!connected && !closed) {
             delay(10.milliseconds)
         }
+        if (closed) return
         val response = Presence.Response(
             op = OpCode.PRESENCE_UPDATE.value.toLong(),
             d = presence,
@@ -136,16 +153,28 @@ open class DiscordWebSocketImpl(
             }
         }
 
+        override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+            log("Server Closing : $code $reason")
+            webSocket.close(1000, null)
+            if (closed) return
+            if (code in FATAL_CLOSE_CODES) {
+                closed = true
+                connected = false
+                scope.cancel()
+                onRejected(code)
+            }
+        }
+
         override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
             log("Server Closed : $code $reason")
-            if (code == 4000) {
+            if (code == 4000 || closed) {
                 scope.cancel()
             }
         }
 
         override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
             log("Failure : ${t.message}")
-            if (t.message != "Interrupt") {
+            if (!closed && t.message != "Interrupt") {
                 this@DiscordWebSocketImpl.webSocket = client.newWebSocket(request, Listener())
             }
         }

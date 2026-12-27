@@ -9,7 +9,9 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.widget.Toast
 import androidx.compose.ui.util.fastAny
+import androidx.core.content.ContextCompat
 import dev.zacsweers.metro.Inject
 import eu.kanade.domain.connections.service.ConnectionsPreferences
 import eu.kanade.presentation.util.formatChapterNumber
@@ -21,6 +23,9 @@ import eu.kanade.tachiyomi.network.GET
 import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.util.system.notificationBuilder
+import eu.kanade.tachiyomi.util.system.toast
+import exh.log.xLogE
+import exh.log.xLogW
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -82,7 +87,7 @@ class DiscordRPCService : Service() {
             0 -> "idle"
             else -> "online"
         }
-        rpc = if (token.isNotBlank()) DiscordRPC(token, status) else null
+        rpc = if (token.isNotBlank()) DiscordRPC(token, status, ::onConnectionRejected) else null
         if (rpc != null) {
             appScope.launch {
                 val cachedReaderData = lastReaderData
@@ -95,6 +100,24 @@ class DiscordRPCService : Service() {
             notification(this)
         } else {
             connectionsPreferences.enableDiscordRPC().set(false)
+        }
+    }
+
+    /** Stops until another token is used or the user turns Rich Presence off and on, see [rejectedToken]. */
+    private fun onConnectionRejected(rejectedRpc: DiscordRPC, code: Int) {
+        ContextCompat.getMainExecutor(this).execute {
+            // Already stopped, or restarted with another account
+            if (rpc !== rejectedRpc) return@execute
+
+            xLogE("Discord refused the Rich Presence connection: $code")
+            rejectedToken = rejectedRpc.token
+            val message = if (code == DiscordWebSocketImpl.CLOSE_AUTHENTICATION_FAILED) {
+                getString(MR.strings.discord_rpc_login_rejected.resourceId)
+            } else {
+                getString(MR.strings.discord_rpc_connection_refused.resourceId, code)
+            }
+            toast(message, Toast.LENGTH_LONG)
+            stopSelf()
         }
     }
 
@@ -148,6 +171,12 @@ class DiscordRPCService : Service() {
 
         private val handler = Handler(Looper.getMainLooper())
 
+        /**
+         * The last token Discord refused. [start] skips it, or it would be refused again every time the app
+         * is opened. The setting stays on, so Rich Presence is back after logging in or switching accounts.
+         */
+        private var rejectedToken: String? = null
+
         private const val ACTIVITY_TYPE_PLAYING = 0
         private const val ACTIVITY_TYPE_WATCHING = 3
 
@@ -165,21 +194,36 @@ class DiscordRPCService : Service() {
 
         fun start(context: Context) {
             handler.removeCallbacksAndMessages(null)
+            val connectionsManager = Injekt.get<ConnectionsManager>()
+            val token = connectionsPreferences.connectionsToken(connectionsManager.discord).get()
             if (rpc == null && connectionsPreferences.enableDiscordRPC().get()) {
-                since = System.currentTimeMillis()
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    context.startForegroundService(Intent(context, DiscordRPCService::class.java))
+                if (token.isBlank()) {
+                    xLogW("Discord RPC not started due to missing token")
+                    connectionsPreferences.enableDiscordRPC().set(false)
+                } else if (token == rejectedToken) {
+                    xLogW("Discord RPC not started because Discord refused this token")
                 } else {
-                    context.startService(Intent(context, DiscordRPCService::class.java))
+                    since = System.currentTimeMillis()
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        context.startForegroundService(Intent(context, DiscordRPCService::class.java))
+                    } else {
+                        context.startService(Intent(context, DiscordRPCService::class.java))
+                    }
                 }
             }
         }
 
         fun stop(context: Context, delay: Long = 30000L) {
-            handler.postDelayed(
-                { context.stopService(Intent(context, DiscordRPCService::class.java)) },
-                delay,
-            )
+            if (delay > 0) {
+                handler.postDelayed(
+                    { context.stopService(Intent(context, DiscordRPCService::class.java)) },
+                    delay,
+                )
+            } else {
+                // Turned off or restarted by the user, so try any token again next time
+                rejectedToken = null
+                context.stopService(Intent(context, DiscordRPCService::class.java))
+            }
         }
 
         internal suspend fun setScreen(

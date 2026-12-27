@@ -31,6 +31,8 @@ import exh.log.xLogW
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import mihon.app.di.appGraph
 import mihon.core.metro.AppCoroutineScope
@@ -256,6 +258,9 @@ class DiscordRPCService : Service() {
         private const val ACTIVITY_TYPE_PLAYING = 0
         private const val ACTIVITY_TYPE_WATCHING = 3
 
+        /** Deciding whether to show a screen and sending it must not be split by another update. */
+        private val presenceLock = Mutex()
+
         const val ACTION_DISCORD_TOGGLE_PAUSE_RESUME = "eu.kanade.tachiyomi.action.DISCORD_RPC_TOGGLE_PAUSE_RESUME"
         const val ACTION_DISCORD_SET_STATUS = "eu.kanade.tachiyomi.action.DISCORD_RPC_SET_STATUS"
 
@@ -349,64 +354,66 @@ class DiscordRPCService : Service() {
             discordScreen: DiscordScreen,
             readerData: ReaderData = ReaderData(),
         ) {
-            lastUsedScreen = discordScreen
+            presenceLock.withLock {
+                lastUsedScreen = discordScreen
 
-            if (discordScreen != DiscordScreen.MANGA && discordScreen != DiscordScreen.WEBVIEW) {
-                lastReaderData = null
-            }
+                if (discordScreen != DiscordScreen.MANGA && discordScreen != DiscordScreen.WEBVIEW) {
+                    lastReaderData = null
+                }
 
-            if (rpc == null || isPaused) return
+                if (rpc == null || isPaused) return
 
-            val customMessage = connectionsPreferences.discordCustomMessage().get().takeIf { it.isNotBlank() }
-            val appName = context.resources.getString(MR.strings.app_name.resourceId)
-            val mangaTitle = readerData.mangaTitle
+                val customMessage = connectionsPreferences.discordCustomMessage().get().takeIf { it.isNotBlank() }
+                val appName = context.resources.getString(MR.strings.app_name.resourceId)
+                val mangaTitle = readerData.mangaTitle
 
-            // "Watching <manga title>" status variant: only applies while reading a titled manga
-            val statusTitle = mangaTitle.takeIf {
-                connectionsPreferences.discordRPCWatchingVariant().get() &&
+                // "Watching <manga title>" status variant: only applies while reading a titled manga
+                val statusTitle = mangaTitle.takeIf {
+                    connectionsPreferences.discordRPCWatchingVariant().get() &&
+                        discordScreen == DiscordScreen.MANGA
+                }
+
+                val name = statusTitle ?: context.resources.getString(discordScreen.text)
+
+                val details = customMessage ?: when {
+                    statusTitle != null -> appName
+                    else -> mangaTitle ?: context.resources.getString(discordScreen.details)
+                }
+
+                val state = if (readerData.incognitoMode) {
+                    context.resources.getString(MR.strings.comic.resourceId)
+                } else {
+                    readerData.chapterTitle ?: context.resources.getString(discordScreen.state)
+                }
+
+                val imageUrl = readerData.thumbnailUrl ?: discordScreen.imageUrl
+
+                // When enabled, count elapsed time from when the chapter was opened
+                val timestampStart = if (
+                    connectionsPreferences.discordShowTimestamp().get() &&
                     discordScreen == DiscordScreen.MANGA
-            }
+                ) {
+                    readerData.startTimestamp ?: since
+                } else {
+                    since
+                }
 
-            val name = statusTitle ?: context.resources.getString(discordScreen.text)
-
-            val details = customMessage ?: when {
-                statusTitle != null -> appName
-                else -> mangaTitle ?: context.resources.getString(discordScreen.details)
-            }
-
-            val state = if (readerData.incognitoMode) {
-                context.resources.getString(MR.strings.comic.resourceId)
-            } else {
-                readerData.chapterTitle ?: context.resources.getString(discordScreen.state)
-            }
-
-            val imageUrl = readerData.thumbnailUrl ?: discordScreen.imageUrl
-
-            // When enabled, count elapsed time from when the chapter was opened
-            val timestampStart = if (
-                connectionsPreferences.discordShowTimestamp().get() &&
-                discordScreen == DiscordScreen.MANGA
-            ) {
-                readerData.startTimestamp ?: since
-            } else {
-                since
-            }
-
-            rpc!!.updateRPC(
-                activity = Activity(
-                    name = name,
-                    details = details,
-                    state = state,
-                    type = if (statusTitle != null) ACTIVITY_TYPE_WATCHING else ACTIVITY_TYPE_PLAYING,
-                    timestamps = Activity.Timestamps(start = timestampStart),
-                    assets = Activity.Assets(
-                        largeImage = "mp:$imageUrl",
-                        smallImage = "mp:${DiscordScreen.APP.imageUrl}",
-                        smallText = context.resources.getString(DiscordScreen.APP.text),
+                rpc!!.updateRPC(
+                    activity = Activity(
+                        name = name,
+                        details = details,
+                        state = state,
+                        type = if (statusTitle != null) ACTIVITY_TYPE_WATCHING else ACTIVITY_TYPE_PLAYING,
+                        timestamps = Activity.Timestamps(start = timestampStart),
+                        assets = Activity.Assets(
+                            largeImage = "mp:$imageUrl",
+                            smallImage = "mp:${DiscordScreen.APP.imageUrl}",
+                            smallText = context.resources.getString(DiscordScreen.APP.text),
+                        ),
                     ),
-                ),
-                since = since,
-            )
+                    since = since,
+                )
+            }
         }
 
         internal suspend fun setReaderActivity(context: Context, readerData: ReaderData = ReaderData()) {

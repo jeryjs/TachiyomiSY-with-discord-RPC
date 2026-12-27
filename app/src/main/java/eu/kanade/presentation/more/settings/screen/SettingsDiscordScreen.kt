@@ -96,6 +96,7 @@ object SettingsDiscordScreen : SearchableSettings {
         val enableDRPCPref = connectionsPreferences.enableDiscordRPC()
         val useChapterTitlesPref = connectionsPreferences.useChapterTitles()
         val watchingVariantPref = connectionsPreferences.discordRPCWatchingVariant()
+        val customMessagePref = connectionsPreferences.discordCustomMessage()
         val discordRPCStatus = connectionsPreferences.discordRPCStatus()
 
         val enableDRPC by enableDRPCPref.collectAsState()
@@ -131,6 +132,11 @@ object SettingsDiscordScreen : SearchableSettings {
                         preference = watchingVariantPref,
                         title = stringResource(MR.strings.pref_discord_watching_variant_title),
                         subtitle = stringResource(MR.strings.pref_discord_watching_variant_summary),
+                    ),
+                    Preference.PreferenceItem.EditTextPreference(
+                        preference = customMessagePref,
+                        title = stringResource(MR.strings.pref_discord_custom_message),
+                        allowEmpty = true,
                     ),
                     Preference.PreferenceItem.SwitchPreference(
                         preference = useChapterTitlesPref,

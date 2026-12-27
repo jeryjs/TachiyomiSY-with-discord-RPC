@@ -195,6 +195,7 @@ class DiscordRPCService : Service() {
 
             if (rpc == null || isPaused) return
 
+            val customMessage = connectionsPreferences.discordCustomMessage().get().takeIf { it.isNotBlank() }
             val appName = context.resources.getString(MR.strings.app_name.resourceId)
             val mangaTitle = readerData.mangaTitle
 
@@ -206,7 +207,7 @@ class DiscordRPCService : Service() {
 
             val name = statusTitle ?: context.resources.getString(discordScreen.text)
 
-            val details = when {
+            val details = customMessage ?: when {
                 statusTitle != null -> appName
                 else -> mangaTitle ?: context.resources.getString(discordScreen.details)
             }

@@ -40,6 +40,8 @@ class ConnectionsPreferences(
 
     fun discordRPCWatchingVariant() = preferenceStore.getBoolean("pref_discord_rpc_watching_variant", false)
 
+    fun discordCustomMessage() = preferenceStore.getString("pref_discord_rpc_custom_message", "")
+
     fun discordAccounts() = preferenceStore.getString("discord_accounts", "")
 
     companion object {

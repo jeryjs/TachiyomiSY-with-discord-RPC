@@ -148,6 +148,9 @@ class DiscordRPCService : Service() {
 
         private val handler = Handler(Looper.getMainLooper())
 
+        private const val ACTIVITY_TYPE_PLAYING = 0
+        private const val ACTIVITY_TYPE_WATCHING = 3
+
         const val ACTION_DISCORD_TOGGLE_PAUSE_RESUME = "eu.kanade.tachiyomi.action.DISCORD_RPC_TOGGLE_PAUSE_RESUME"
         const val ACTION_DISCORD_SET_STATUS = "eu.kanade.tachiyomi.action.DISCORD_SET_STATUS"
 
@@ -192,9 +195,21 @@ class DiscordRPCService : Service() {
 
             if (rpc == null || isPaused) return
 
-            val name = context.resources.getString(discordScreen.text)
+            val appName = context.resources.getString(MR.strings.app_name.resourceId)
+            val mangaTitle = readerData.mangaTitle
 
-            val details = readerData.mangaTitle ?: context.resources.getString(discordScreen.details)
+            // "Watching <manga title>" status variant: only applies while reading a titled manga
+            val statusTitle = mangaTitle.takeIf {
+                connectionsPreferences.discordRPCWatchingVariant().get() &&
+                    discordScreen == DiscordScreen.MANGA
+            }
+
+            val name = statusTitle ?: context.resources.getString(discordScreen.text)
+
+            val details = when {
+                statusTitle != null -> appName
+                else -> mangaTitle ?: context.resources.getString(discordScreen.details)
+            }
 
             val state = if (readerData.incognitoMode) {
                 context.resources.getString(MR.strings.comic.resourceId)
@@ -209,7 +224,7 @@ class DiscordRPCService : Service() {
                     name = name,
                     details = details,
                     state = state,
-                    type = 0,
+                    type = if (statusTitle != null) ACTIVITY_TYPE_WATCHING else ACTIVITY_TYPE_PLAYING,
                     timestamps = Activity.Timestamps(start = since),
                     assets = Activity.Assets(
                         largeImage = "mp:$imageUrl",

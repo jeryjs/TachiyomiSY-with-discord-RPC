@@ -95,6 +95,7 @@ object SettingsDiscordScreen : SearchableSettings {
         val connectionsManager = remember { Injekt.get<ConnectionsManager>() }
         val enableDRPCPref = connectionsPreferences.enableDiscordRPC()
         val useChapterTitlesPref = connectionsPreferences.useChapterTitles()
+        val watchingVariantPref = connectionsPreferences.discordRPCWatchingVariant()
         val discordRPCStatus = connectionsPreferences.discordRPCStatus()
 
         val enableDRPC by enableDRPCPref.collectAsState()
@@ -125,6 +126,11 @@ object SettingsDiscordScreen : SearchableSettings {
                     Preference.PreferenceItem.SwitchPreference(
                         preference = enableDRPCPref,
                         title = stringResource(MR.strings.pref_enable_discord_rpc),
+                    ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = watchingVariantPref,
+                        title = stringResource(MR.strings.pref_discord_watching_variant_title),
+                        subtitle = stringResource(MR.strings.pref_discord_watching_variant_summary),
                     ),
                     Preference.PreferenceItem.SwitchPreference(
                         preference = useChapterTitlesPref,

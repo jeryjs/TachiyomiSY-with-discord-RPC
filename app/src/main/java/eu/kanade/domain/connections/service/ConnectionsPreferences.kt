@@ -38,6 +38,8 @@ class ConnectionsPreferences(
 
     fun useChapterTitles() = preferenceStore.getBoolean("pref_discord_rpc_use_chapter_titles", true)
 
+    fun discordRPCWatchingVariant() = preferenceStore.getBoolean("pref_discord_rpc_watching_variant", false)
+
     fun discordAccounts() = preferenceStore.getString("discord_accounts", "")
 
     companion object {

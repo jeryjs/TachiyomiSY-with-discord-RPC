@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -25,6 +27,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -39,6 +42,7 @@ import eu.kanade.presentation.more.settings.Preference
 import eu.kanade.tachiyomi.data.connections.ConnectionsManager
 import eu.kanade.tachiyomi.data.connections.ConnectionsService
 import eu.kanade.tachiyomi.translation.SettingsTranslationScreen
+import eu.kanade.tachiyomi.translation.TranslationPreferences
 import eu.kanade.tachiyomi.util.system.openDiscordLoginActivity
 import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.collections.immutable.persistentListOf
@@ -46,12 +50,17 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.Check
 import mihon.icons.materialsymbols.rounded.Close
 import mihon.icons.materialsymbols.roundedfilled.Visibility
 import mihon.icons.materialsymbols.roundedfilled.VisibilityOff
+import mihon.icons.sy.materialsymbols.SYMaterialSymbols
+import mihon.icons.sy.materialsymbols.rounded.Translate
+import tachiyomi.core.common.preference.PreferenceStore
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.sy.SYMR
 import tachiyomi.presentation.core.i18n.stringResource
+import tachiyomi.presentation.core.util.collectAsState
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import androidx.compose.ui.res.stringResource as stringResourceInt
@@ -67,6 +76,9 @@ object SettingsConnectionsScreen : SearchableSettings {
         val context = LocalContext.current
         val navigator = LocalNavigator.currentOrThrow
         val connectionsManager = remember { Injekt.get<ConnectionsManager>() }
+        val preferenceStore = remember { Injekt.get<PreferenceStore>() }
+        val translationPreferences = remember(preferenceStore) { TranslationPreferences(preferenceStore) }
+        val translationEnabled by translationPreferences.enabled.collectAsState()
 
         var dialog by remember { mutableStateOf<Any?>(null) }
         dialog?.run {
@@ -99,6 +111,22 @@ object SettingsConnectionsScreen : SearchableSettings {
                     Preference.PreferenceItem.TextPreference(
                         title = stringResource(SYMR.strings.sumi_translation),
                         subtitle = stringResource(SYMR.strings.sumi_translation_summary),
+                        // Placeholder icon until Sumi has an official icon.
+                        icon = SYMaterialSymbols.Rounded.Translate,
+                        widget = if (translationEnabled) {
+                            {
+                                Icon(
+                                    imageVector = MaterialSymbols.Rounded.Check,
+                                    modifier = Modifier
+                                        .padding(4.dp)
+                                        .size(32.dp),
+                                    tint = Color(0xFF4CAF50),
+                                    contentDescription = stringResource(SYMR.strings.sumi_translation_enabled),
+                                )
+                            }
+                        } else {
+                            null
+                        },
                         onClick = { navigator.push(SettingsTranslationScreen) },
                     ),
                     // Sumi <--

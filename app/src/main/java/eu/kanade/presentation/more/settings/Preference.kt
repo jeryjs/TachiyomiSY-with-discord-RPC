@@ -29,8 +29,10 @@ sealed class Preference {
             override val visible: Boolean = true,
             val widget: @Composable (() -> Unit)? = null,
             val onClick: (() -> Unit)? = null,
+            // Sumi --> TextPreferenceWidget already renders an icon; expose it for the Translation row
+            override val icon: ImageVector? = null,
+            // Sumi <--
         ) : PreferenceItem<String, Unit>() {
-            override val icon: ImageVector? = null
             override val onValueChanged: suspend (value: String) -> Unit = {}
         }
 

@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -31,6 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -46,6 +48,7 @@ import androidx.compose.ui.unit.sp
 import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
+import kotlinx.coroutines.launch
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredrounded.ArrowBack
 import mihon.icons.materialsymbols.rounded.Info
@@ -69,8 +72,9 @@ import uy.kohesive.injekt.api.get
  * Settings screen for the Sumi translation connector.
  *
  * Lives in `:translation` and only uses presentation-core components, so the app keeps a single
- * hook (the entry in the Connections screen). No network code yet: choices that need `/v1/info`
- * (languages, models, context depth) show a "connect to load" placeholder instead of hard-coded
+ * hook (the entry in the Connections screen). "Test connection" calls `GET /v1/info`; the last
+ * successful response is cached in prefs and populates languages, models and context depth. Until
+ * a server has answered, those rows show a "connect to load" placeholder instead of hard-coded
  * lists.
  */
 object SettingsTranslationScreen : Screen {
@@ -79,8 +83,11 @@ object SettingsTranslationScreen : Screen {
     override fun Content() {
         val navigator = LocalNavigator.currentOrThrow
         val preferences = rememberTranslationPreferences()
+        val scope = rememberCoroutineScope()
+        val client = remember { SumiClient() }
+        var cachedInfo by remember { mutableStateOf(SumiInfoCache.decode(preferences.infoCache.get())) }
+        var testState by remember { mutableStateOf<ConnectionTestState>(ConnectionTestState.Idle) }
 
-        val contextDepth by preferences.contextDepth.collectAsState()
         val formatEntries = TranslationPreferences.CompressionFormat.entries.map {
             it to stringResource(it.titleRes)
         }
@@ -138,23 +145,83 @@ object SettingsTranslationScreen : Screen {
                         isPassword = true,
                     )
                 }
+                item {
+                    ConnectionTestSection(
+                        state = testState,
+                        onTest = {
+                            testState = ConnectionTestState.Testing
+                            scope.launch {
+                                when (
+                                    val result = client.info(
+                                        endpoint = preferences.endpoint.get(),
+                                        token = preferences.token.get(),
+                                    )
+                                ) {
+                                    is SumiInfoResult.Success -> {
+                                        preferences.infoCache.set(SumiInfoCache.encode(result.info))
+                                        cachedInfo = result.info
+                                        testState = ConnectionTestState.Success(result.info, result.latencyMs)
+                                    }
+                                    is SumiInfoResult.Failure -> {
+                                        testState = ConnectionTestState.Failure(result.code, result.message)
+                                    }
+                                }
+                            }
+                        },
+                    )
+                }
                 item { GroupSpacer() }
 
                 // Translation
                 item { GroupHeader(stringResource(SYMR.strings.sumi_translation_section)) }
-                item {
-                    // Placeholder until /v1/info provides the languages.
-                    PreferenceRow(
-                        title = stringResource(SYMR.strings.sumi_target_language),
-                        subtitle = stringResource(SYMR.strings.sumi_connect_to_load_languages),
-                    )
-                }
-                item {
-                    // Placeholder until /v1/info provides the installed models.
-                    PreferenceRow(
-                        title = stringResource(SYMR.strings.sumi_models),
-                        subtitle = stringResource(SYMR.strings.sumi_connect_to_load_models),
-                    )
+                val info = cachedInfo
+                if (info == null) {
+                    item {
+                        // Placeholder until /v1/info provides the languages.
+                        PreferenceRow(
+                            title = stringResource(SYMR.strings.sumi_target_language),
+                            subtitle = stringResource(SYMR.strings.sumi_connect_to_load_languages),
+                        )
+                    }
+                    item {
+                        // Placeholder until /v1/info provides the installed models.
+                        PreferenceRow(
+                            title = stringResource(SYMR.strings.sumi_models),
+                            subtitle = stringResource(SYMR.strings.sumi_connect_to_load_models),
+                        )
+                    }
+                } else {
+                    item {
+                        ListPreferenceRow(
+                            preference = preferences.targetLanguage,
+                            title = stringResource(SYMR.strings.sumi_target_language),
+                            entries = languageEntries(info),
+                        )
+                    }
+                    val modelCategories = info.models.keys.toList()
+                    if (modelCategories.isEmpty()) {
+                        item {
+                            PreferenceRow(
+                                title = stringResource(SYMR.strings.sumi_models),
+                                subtitle = stringResource(SYMR.strings.sumi_server_default),
+                            )
+                        }
+                    } else {
+                        modelCategories.forEach { category ->
+                            item(key = "model_$category") {
+                                ListPreferenceRow(
+                                    preference = preferences.model(category),
+                                    title = modelCategoryTitle(category),
+                                    entries = modelEntries(
+                                        info = info,
+                                        category = category,
+                                        serverDefault = stringResource(SYMR.strings.sumi_server_default),
+                                        defaultTag = stringResource(SYMR.strings.sumi_default),
+                                    ),
+                                )
+                            }
+                        }
+                    }
                 }
                 item { GroupSpacer() }
 
@@ -197,16 +264,16 @@ object SettingsTranslationScreen : Screen {
                     ListPreferenceRow(
                         preference = preferences.contextDepth,
                         title = stringResource(SYMR.strings.sumi_context_depth),
-                        entries = listOf(
-                            TranslationPreferences.CONTEXT_DEPTH_SERVER to
-                                stringResource(SYMR.strings.sumi_context_depth_server),
+                        entries = contextDepthEntries(
+                            info = cachedInfo,
+                            serverDefault = stringResource(SYMR.strings.sumi_server_default),
+                            defaultTag = stringResource(SYMR.strings.sumi_default),
                         ),
-                        subtitle = if (contextDepth == TranslationPreferences.CONTEXT_DEPTH_SERVER) {
-                            stringResource(SYMR.strings.sumi_context_depth_server)
+                        dialogNote = if (cachedInfo == null) {
+                            stringResource(SYMR.strings.sumi_connect_to_load_depths)
                         } else {
-                            contextDepth
+                            null
                         },
-                        dialogNote = stringResource(SYMR.strings.sumi_connect_to_load_depths),
                     )
                 }
                 item { GroupSpacer() }
@@ -234,6 +301,114 @@ object SettingsTranslationScreen : Screen {
 private fun rememberTranslationPreferences(): TranslationPreferences {
     val preferenceStore = remember { Injekt.get<PreferenceStore>() }
     return remember(preferenceStore) { TranslationPreferences(preferenceStore) }
+}
+
+private sealed interface ConnectionTestState {
+    data object Idle : ConnectionTestState
+    data object Testing : ConnectionTestState
+    data class Success(val info: SumiInfo, val latencyMs: Long) : ConnectionTestState
+    data class Failure(val code: String, val message: String) : ConnectionTestState
+}
+
+@Composable
+private fun ConnectionTestSection(
+    state: ConnectionTestState,
+    onTest: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = HorizontalPadding, vertical = VerticalPadding),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Button(
+            onClick = onTest,
+            enabled = state !is ConnectionTestState.Testing,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(
+                text = stringResource(
+                    if (state is ConnectionTestState.Testing) {
+                        SYMR.strings.sumi_testing_connection
+                    } else {
+                        SYMR.strings.sumi_test_connection
+                    },
+                ),
+            )
+        }
+        when (state) {
+            ConnectionTestState.Idle, ConnectionTestState.Testing -> Unit
+            is ConnectionTestState.Success -> {
+                Text(
+                    text = stringResource(SYMR.strings.sumi_connection_ok),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                Text(
+                    text = "${state.info.server} · ${state.info.device} · ${state.latencyMs} ms",
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.secondaryItemAlpha(),
+                )
+            }
+            is ConnectionTestState.Failure -> {
+                Text(
+                    text = stringResource(SYMR.strings.sumi_connection_failed),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.error,
+                )
+                Text(
+                    text = "${state.code}: ${state.message}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.secondaryItemAlpha(),
+                )
+            }
+        }
+    }
+}
+
+private fun languageEntries(info: SumiInfo): List<Pair<String, String>> =
+    buildList {
+        addAll(info.languages.target)
+        if (info.defaults.targetLang.isNotBlank()) add(info.defaults.targetLang)
+    }
+        .distinct()
+        .map { it to it }
+
+private fun modelCategoryTitle(category: String): String =
+    category.replaceFirstChar { it.uppercase() }
+
+private fun modelEntries(
+    info: SumiInfo,
+    category: String,
+    serverDefault: String,
+    defaultTag: String,
+): List<Pair<String, String>> = buildList {
+    add("" to serverDefault)
+    info.modelsFor(category).forEach { model ->
+        val label = if (model.isDefault) "${model.id} ($defaultTag)" else model.id
+        add(model.id to label)
+    }
+}
+
+private fun contextDepthEntries(
+    info: SumiInfo?,
+    serverDefault: String,
+    defaultTag: String,
+): List<Pair<String, String>> = buildList {
+    val serverLabel = if (info == null) {
+        serverDefault
+    } else {
+        "$serverDefault (${info.context.defaultDepth})"
+    }
+    add(TranslationPreferences.CONTEXT_DEPTH_SERVER to serverLabel)
+    if (info != null) {
+        val maxDepth = info.context.maxDepth.coerceAtLeast(0)
+        for (depth in 0..maxDepth) {
+            val label = if (depth == info.context.defaultDepth) "$depth ($defaultTag)" else depth.toString()
+            add(depth.toString() to label)
+        }
+    }
 }
 
 private val HorizontalPadding = 16.dp
@@ -332,10 +507,17 @@ private fun <T> ListPreferenceRow(
 ) {
     val value by preference.collectAsState()
     var dialogShown by rememberSaveable { mutableStateOf(false) }
+    val effectiveEntries = remember(entries, value) {
+        if (entries.any { it.first == value }) {
+            entries
+        } else {
+            entries + (value to value.toString())
+        }
+    }
 
     PreferenceRow(
         title = title,
-        subtitle = subtitle ?: entries.firstOrNull { it.first == value }?.second,
+        subtitle = subtitle ?: effectiveEntries.firstOrNull { it.first == value }?.second,
         onClick = { dialogShown = true },
     )
 
@@ -343,7 +525,7 @@ private fun <T> ListPreferenceRow(
         ListPreferenceDialog(
             title = title,
             value = value,
-            entries = entries,
+            entries = effectiveEntries,
             note = dialogNote,
             onValueChange = {
                 preference.set(it)

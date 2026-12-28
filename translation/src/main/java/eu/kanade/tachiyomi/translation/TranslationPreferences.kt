@@ -53,12 +53,20 @@ class TranslationPreferences(
 
     /**
      * Cross-page context depth (D19). [CONTEXT_DEPTH_SERVER] uses the server's default depth from
-     * `/v1/info`; numeric depths become selectable once `/v1/info` provides `context.max_depth`.
+     * `/v1/info`; numeric depths up to `context.max_depth` become selectable once `/v1/info` has
+     * been fetched.
      */
     val contextDepth: Preference<String> = preferenceStore.getString(
         "pref_translation_context_depth",
         CONTEXT_DEPTH_SERVER,
     )
+
+    /** Last successful `/v1/info` response (JSON), so server choices survive app restarts. */
+    val infoCache: Preference<String> = preferenceStore.getString("pref_translation_info_cache", "")
+
+    /** Selected model id per `/v1/info` model category; empty means "Server default". */
+    fun model(category: String): Preference<String> =
+        preferenceStore.getString("pref_translation_model_${category.lowercase()}", "")
 
     /** Chapter download button mode (D11). */
     val buttonMode: Preference<ButtonMode> = preferenceStore.getEnum(

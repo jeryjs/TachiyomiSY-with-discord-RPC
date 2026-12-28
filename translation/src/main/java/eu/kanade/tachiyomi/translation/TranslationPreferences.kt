@@ -49,6 +49,16 @@ class TranslationPreferences(
     val autoTranslate: Preference<Boolean> =
         preferenceStore.getBoolean("pref_translation_auto_translate", false)
 
+    /** Source ids (as strings) whose downloads are auto-translated (D22). Default: none. */
+    val autoTranslateSources: Preference<Set<String>> =
+        preferenceStore.getStringSet("pref_translation_auto_translate_sources", emptySet())
+
+    fun autoTranslateSettings() = AutoTranslateSettings(
+        enabled = enabled.get(),
+        autoTranslate = autoTranslate.get(),
+        sourceIds = autoTranslateSources.get(),
+    )
+
     /**
      * Cross-page context depth (D19). [CONTEXT_DEPTH_SERVER] uses the server's default depth from
      * `/v1/info`; numeric depths up to `context.max_depth` become selectable once `/v1/info` has

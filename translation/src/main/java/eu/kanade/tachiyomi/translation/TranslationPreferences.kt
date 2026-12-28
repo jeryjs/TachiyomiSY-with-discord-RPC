@@ -7,15 +7,13 @@ import dev.zacsweers.metro.SingleIn
 import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.preference.PreferenceStore
 import tachiyomi.core.common.preference.getEnum
-import tachiyomi.i18n.MR
 import tachiyomi.i18n.sy.SYMR
 
 /**
  * Preferences of the Sumi translation connector.
  *
  * Defaults follow docs/DECISIONS.md: off by default, WebP 95 shared by upload and download (D9),
- * streaming on (D6), translate-after-download off, "server" context depth (D19), chapter button
- * in download mode (D11).
+ * streaming on (D6), translate-after-download off, "server" context depth (D19).
  */
 @Inject
 @SingleIn(AppScope::class)
@@ -68,21 +66,10 @@ class TranslationPreferences(
     fun model(category: String): Preference<String> =
         preferenceStore.getString("pref_translation_model_${category.lowercase()}", "")
 
-    /** Chapter download button mode (D11). */
-    val buttonMode: Preference<ButtonMode> = preferenceStore.getEnum(
-        "pref_translation_button_mode",
-        ButtonMode.DOWNLOAD,
-    )
-
     enum class CompressionFormat(val titleRes: StringResource) {
         WEBP(SYMR.strings.sumi_compression_webp),
         JPEG(SYMR.strings.sumi_compression_jpeg),
         AUTO(SYMR.strings.sumi_compression_auto),
-    }
-
-    enum class ButtonMode(val titleRes: StringResource) {
-        DOWNLOAD(MR.strings.action_download),
-        TRANSLATE(SYMR.strings.sumi_translate),
     }
 
     companion object {

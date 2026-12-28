@@ -29,6 +29,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -89,9 +90,6 @@ object SettingsTranslationScreen : Screen {
         var testState by remember { mutableStateOf<ConnectionTestState>(ConnectionTestState.Idle) }
 
         val formatEntries = TranslationPreferences.CompressionFormat.entries.map {
-            it to stringResource(it.titleRes)
-        }
-        val buttonModeEntries = TranslationPreferences.ButtonMode.entries.map {
             it to stringResource(it.titleRes)
         }
 
@@ -238,7 +236,7 @@ object SettingsTranslationScreen : Screen {
                     SliderPreferenceRow(
                         preference = preferences.compressionQuality,
                         title = stringResource(SYMR.strings.sumi_compression_quality),
-                        valueRange = 1..100,
+                        valueRange = 80..100,
                     )
                 }
                 item { InfoNote(stringResource(SYMR.strings.sumi_compression_summary)) }
@@ -277,17 +275,6 @@ object SettingsTranslationScreen : Screen {
                     )
                 }
                 item { GroupSpacer() }
-
-                // Chapter button mode (D11)
-                item { GroupHeader(stringResource(SYMR.strings.sumi_chapter_button)) }
-                item {
-                    ListPreferenceRow(
-                        preference = preferences.buttonMode,
-                        title = stringResource(SYMR.strings.sumi_button_mode),
-                        entries = buttonModeEntries,
-                    )
-                }
-                item { InfoNote(stringResource(SYMR.strings.sumi_button_mode_summary)) }
             }
         }
     }
@@ -596,12 +583,18 @@ private fun SliderPreferenceRow(
     valueRange: IntProgression,
 ) {
     val value by preference.collectAsState()
+    val clampedValue = value.coerceIn(valueRange.first, valueRange.last)
+    LaunchedEffect(clampedValue) {
+        if (clampedValue != value) {
+            preference.set(clampedValue)
+        }
+    }
     BaseSliderItem(
-        value = value,
+        value = clampedValue,
         valueRange = valueRange,
         title = title,
-        valueString = value.toString(),
-        onChange = { preference.set(it) },
+        valueString = clampedValue.toString(),
+        onChange = { preference.set(it.coerceIn(valueRange.first, valueRange.last)) },
         titleStyle = MaterialTheme.typography.titleLarge.copy(fontSize = 16.sp),
         modifier = Modifier.padding(horizontal = HorizontalPadding, vertical = VerticalPadding),
     )

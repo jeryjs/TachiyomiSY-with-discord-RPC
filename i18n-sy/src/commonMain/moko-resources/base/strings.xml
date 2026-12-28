@@ -718,10 +718,6 @@ When this option is disabled, the gestures still work the same way, but those in
     <string name="sumi_auto_translate_summary">Translate downloaded chapters in the background.</string>
     <string name="sumi_context_depth">Context depth</string>
     <string name="sumi_context_depth_server">Server default</string>
-    <string name="sumi_chapter_button">Chapter button</string>
-    <string name="sumi_button_mode">Mode</string>
-    <string name="sumi_button_mode_summary">Swipe the chapter button in lists to switch between download and translate.</string>
-    <string name="sumi_translate">Translate</string>
     <string name="sumi_test_connection">Test connection</string>
     <string name="sumi_testing_connection">Testing…</string>
     <string name="sumi_connection_ok">Connected</string>

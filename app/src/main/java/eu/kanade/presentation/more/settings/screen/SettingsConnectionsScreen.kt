@@ -38,6 +38,7 @@ import cafe.adriel.voyager.navigator.currentOrThrow
 import eu.kanade.presentation.more.settings.Preference
 import eu.kanade.tachiyomi.data.connections.ConnectionsManager
 import eu.kanade.tachiyomi.data.connections.ConnectionsService
+import eu.kanade.tachiyomi.translation.SettingsTranslationScreen
 import eu.kanade.tachiyomi.util.system.openDiscordLoginActivity
 import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.collections.immutable.persistentListOf
@@ -49,6 +50,7 @@ import mihon.icons.materialsymbols.rounded.Close
 import mihon.icons.materialsymbols.roundedfilled.Visibility
 import mihon.icons.materialsymbols.roundedfilled.VisibilityOff
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.sy.SYMR
 import tachiyomi.presentation.core.i18n.stringResource
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
@@ -92,6 +94,13 @@ object SettingsConnectionsScreen : SearchableSettings {
                         openSettings = { navigator.push(SettingsDiscordScreen) },
                     ),
                     // Sumi --> connections_discord_info moved to SettingsDiscordScreen
+                    // Sumi <--
+                    // Sumi -->
+                    Preference.PreferenceItem.TextPreference(
+                        title = stringResource(SYMR.strings.sumi_translation),
+                        subtitle = stringResource(SYMR.strings.sumi_translation_summary),
+                        onClick = { navigator.push(SettingsTranslationScreen) },
+                    ),
                     // Sumi <--
                     Preference.PreferenceItem.InfoPreference(stringResource(MR.strings.connections_info)),
                 ),
@@ -276,4 +285,3 @@ private data class LoginConnectionsDialog(
 internal data class LogoutConnectionsDialog(
     val service: ConnectionsService,
 )
-

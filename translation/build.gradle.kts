@@ -1,0 +1,54 @@
+plugins {
+    alias(mihonx.plugins.android.library)
+    alias(mihonx.plugins.compose)
+    alias(mihonx.plugins.spotless)
+
+    alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.metro)
+}
+
+android {
+    namespace = "eu.kanade.tachiyomi.translation"
+}
+
+kotlin {
+    compilerOptions {
+        freeCompilerArgs.addAll(
+            "-opt-in=androidx.compose.animation.ExperimentalAnimationApi",
+            "-opt-in=androidx.compose.foundation.ExperimentalFoundationApi",
+            "-opt-in=androidx.compose.foundation.layout.ExperimentalLayoutApi",
+            "-opt-in=androidx.compose.material3.ExperimentalMaterial3Api",
+            "-opt-in=androidx.compose.ui.ExperimentalComposeUiApi",
+            "-opt-in=kotlinx.coroutines.ExperimentalCoroutinesApi",
+            "-opt-in=kotlinx.coroutines.FlowPreview",
+            "-opt-in=kotlinx.serialization.ExperimentalSerializationApi",
+        )
+    }
+}
+
+dependencies {
+    implementation(projects.core.common)
+    implementation(projects.sourceApi)
+    implementation(projects.domain)
+    implementation(projects.i18n)
+    implementation(projects.i18nSy)
+    implementation(projects.presentationCore)
+    implementation(projects.icons.materialSymbols)
+
+    implementation(libs.bundles.kotlinx.coroutines)
+    implementation(libs.bundles.serialization)
+    implementation(libs.bundles.okhttp)
+    implementation(libs.androidx.work)
+
+    implementation(libs.metro.runtime)
+    implementation(libs.injekt)
+
+    implementation(libs.androidx.compose.foundation)
+    implementation(libs.androidx.compose.material3)
+    implementation(libs.androidx.compose.ui)
+    implementation(libs.androidx.compose.uiUtil)
+    implementation(libs.voyager.navigator)
+
+    testImplementation(libs.bundles.test)
+    testRuntimeOnly(libs.junit.platform.launcher)
+}

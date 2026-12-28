@@ -688,4 +688,38 @@ When this option is disabled, the gestures still work the same way, but those in
 
     <!-- Humanize time -->
     <string name="humanize_fallback">moments ago</string>
+
+    <!-- Sumi -->
+    <string name="sumi_translation">Translation</string>
+    <string name="sumi_translation_summary">Sumi server, languages, compression</string>
+    <string name="sumi_connection">Connection</string>
+    <string name="sumi_enable_translation">Enable translation</string>
+    <string name="sumi_enable_translation_summary">Show the translate button in chapter lists and the reader</string>
+    <string name="sumi_endpoint">Server URL</string>
+    <string name="sumi_endpoint_summary">Address of your Sumi server, e.g. http://192.168.1.10:8080</string>
+    <string name="sumi_token_summary">Bearer token set in the server config. Stored as a private preference.</string>
+    <string name="sumi_translation_section">Translation</string>
+    <string name="sumi_target_language">Target language</string>
+    <string name="sumi_models">Models</string>
+    <string name="sumi_connect_to_load_languages">Connect to load languages from the server</string>
+    <string name="sumi_connect_to_load_models">Connect to load installed models from the server</string>
+    <string name="sumi_connect_to_load_depths">Connect to load depths from the server</string>
+    <string name="sumi_compression">Compression</string>
+    <string name="sumi_compression_format">Format</string>
+    <string name="sumi_compression_quality">Quality</string>
+    <string name="sumi_compression_summary">Shared by upload and download. Lower values cost OCR and SFX accuracy.</string>
+    <string name="sumi_compression_webp">WebP</string>
+    <string name="sumi_compression_jpeg">JPEG</string>
+    <string name="sumi_compression_auto">Auto (smaller)</string>
+    <string name="sumi_reader">Reader</string>
+    <string name="sumi_stream">Stream in reader</string>
+    <string name="sumi_stream_summary">Show boxes, erased text and translations live as each bubble finishes.</string>
+    <string name="sumi_auto_translate">Translate after download</string>
+    <string name="sumi_auto_translate_summary">Translate downloaded chapters in the background.</string>
+    <string name="sumi_context_depth">Context depth</string>
+    <string name="sumi_context_depth_server">Server default</string>
+    <string name="sumi_chapter_button">Chapter button</string>
+    <string name="sumi_button_mode">Mode</string>
+    <string name="sumi_button_mode_summary">Swipe the chapter button in lists to switch between download and translate.</string>
+    <string name="sumi_translate">Translate</string>
 </resources>

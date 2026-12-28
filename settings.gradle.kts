@@ -56,3 +56,6 @@ include(":presentation-core")
 include(":presentation-widget")
 include(":source-api")
 include(":source-local")
+// Sumi -->
+include(":translation")
+// Sumi <--

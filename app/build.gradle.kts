@@ -189,6 +189,9 @@ dependencies {
     implementation(projects.domain)
     implementation(projects.presentationCore)
     implementation(projects.presentationWidget)
+    // Sumi -->
+    implementation(projects.translation)
+    // Sumi <--
 
     // Compose
     implementation(libs.androidx.activity.compose)

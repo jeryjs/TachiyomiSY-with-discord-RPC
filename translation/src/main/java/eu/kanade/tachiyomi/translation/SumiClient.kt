@@ -1,7 +1,9 @@
 package eu.kanade.tachiyomi.translation
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import okhttp3.Call
 import okhttp3.Callback
@@ -54,44 +56,46 @@ class SumiClient(
             }
             .build()
 
-        val started = nanoTime()
-        return try {
-            val response = httpClient.newCall(request).await()
-            response.use { resp ->
-                val body = resp.body.string()
-                val latencyMs = ((nanoTime() - started) / 1_000_000L).coerceAtLeast(0)
-                if (!resp.isSuccessful) {
-                    mapHttpFailure(resp.code, body)
-                } else {
-                    val info = try {
-                        json.decodeFromString<SumiInfo>(body)
-                    } catch (_: Exception) {
-                        null
-                    }
-                    if (info == null) {
-                        SumiInfoResult.Failure(
-                            code = "invalid_response",
-                            message = "Server returned an unexpected response",
-                        )
+        return withContext(Dispatchers.IO) {
+            val started = nanoTime()
+            try {
+                val response = httpClient.newCall(request).await()
+                response.use { resp ->
+                    val body = resp.body.string()
+                    val latencyMs = ((nanoTime() - started) / 1_000_000L).coerceAtLeast(0)
+                    if (!resp.isSuccessful) {
+                        mapHttpFailure(resp.code, body)
                     } else {
-                        SumiInfoResult.Success(info, latencyMs)
+                        val info = try {
+                            json.decodeFromString<SumiInfo>(body)
+                        } catch (_: Exception) {
+                            null
+                        }
+                        if (info == null) {
+                            SumiInfoResult.Failure(
+                                code = "invalid_response",
+                                message = "Server returned an unexpected response",
+                            )
+                        } else {
+                            SumiInfoResult.Success(info, latencyMs)
+                        }
                     }
                 }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: SocketTimeoutException) {
+                SumiInfoResult.Failure(
+                    code = "timeout",
+                    message = "Connection timed out",
+                    retryable = true,
+                )
+            } catch (e: IOException) {
+                SumiInfoResult.Failure(
+                    code = "unreachable",
+                    message = e.message?.takeIf { it.isNotBlank() } ?: "Could not reach the server",
+                    retryable = true,
+                )
             }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: SocketTimeoutException) {
-            SumiInfoResult.Failure(
-                code = "timeout",
-                message = "Connection timed out",
-                retryable = true,
-            )
-        } catch (e: IOException) {
-            SumiInfoResult.Failure(
-                code = "unreachable",
-                message = e.message?.takeIf { it.isNotBlank() } ?: "Could not reach the server",
-                retryable = true,
-            )
         }
     }
 

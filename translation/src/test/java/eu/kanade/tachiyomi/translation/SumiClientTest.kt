@@ -7,6 +7,7 @@ import okhttp3.Request
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -284,6 +285,26 @@ class SumiClientTest {
             ),
             result,
         )
+    }
+
+    @Test
+    fun `info runs off the caller thread`() = runBlocking {
+        val callerThread = Thread.currentThread().name
+        var workThread = ""
+        val server = FakeServer { request ->
+            workThread = Thread.currentThread().name
+            jsonResponse(request, 200, infoSample)
+        }
+        val client = server.sumiClient(
+            nanoTime = {
+                workThread = Thread.currentThread().name
+                0L
+            },
+        )
+
+        client.info("http://example.test:8080", "token")
+
+        assertNotEquals(callerThread, workThread)
     }
 
     @Test

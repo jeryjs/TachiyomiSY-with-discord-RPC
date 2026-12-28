@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.KeyboardOptions
@@ -32,10 +34,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -57,9 +61,11 @@ import mihon.icons.materialsymbols.roundedfilled.Visibility
 import mihon.icons.materialsymbols.roundedfilled.VisibilityOff
 import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.preference.PreferenceStore
+import tachiyomi.domain.source.service.SourceManager
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.sy.SYMR
 import tachiyomi.presentation.core.components.BaseSliderItem
+import tachiyomi.presentation.core.components.LabeledCheckbox
 import tachiyomi.presentation.core.components.ScrollbarLazyColumn
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.components.material.padding
@@ -88,6 +94,10 @@ object SettingsTranslationScreen : Screen {
         val client = remember { SumiClient() }
         var cachedInfo by remember { mutableStateOf(SumiInfoCache.decode(preferences.infoCache.get())) }
         var testState by remember { mutableStateOf<ConnectionTestState>(ConnectionTestState.Idle) }
+        // SourceManager is exposed to Injekt by a // Sumi --> hook in MetroInjektRegistrar.
+        val sourceEntries by produceState(emptyList<Pair<String, String>>()) {
+            value = autoTranslateSourceEntries(Injekt.get<SourceManager>().getVisibleSources())
+        }
 
         val formatEntries = TranslationPreferences.CompressionFormat.entries.map {
             it to stringResource(it.titleRes)
@@ -258,6 +268,15 @@ object SettingsTranslationScreen : Screen {
                         subtitle = stringResource(SYMR.strings.sumi_auto_translate_summary),
                     )
                 }
+                item {
+                    MultiSelectPreferenceRow(
+                        preference = preferences.autoTranslateSources,
+                        title = stringResource(SYMR.strings.sumi_auto_translate_sources),
+                        entries = sourceEntries,
+                        emptyText = stringResource(SYMR.strings.sumi_auto_translate_no_sources),
+                    )
+                }
+                item { InfoNote(stringResource(SYMR.strings.sumi_auto_translate_sources_summary)) }
                 item {
                     ListPreferenceRow(
                         preference = preferences.contextDepth,
@@ -574,6 +593,68 @@ private fun <T> ListPreferenceDialog(
             }
         },
     )
+}
+
+/** Multi-select over [entries]; ids selected earlier but no longer listed are kept. */
+@Composable
+private fun MultiSelectPreferenceRow(
+    preference: Preference<Set<String>>,
+    title: String,
+    entries: List<Pair<String, String>>,
+    emptyText: String,
+) {
+    val values by preference.collectAsState()
+    var dialogShown by rememberSaveable { mutableStateOf(false) }
+    val none = stringResource(MR.strings.none)
+    val subtitle = remember(values, entries, none) {
+        entries.filter { it.first in values }.joinToString { it.second }.ifEmpty { none }
+    }
+
+    PreferenceRow(
+        title = title,
+        subtitle = subtitle,
+        onClick = { dialogShown = true },
+    )
+
+    if (dialogShown) {
+        val selected = remember { values.toMutableStateList() }
+        AlertDialog(
+            onDismissRequest = { dialogShown = false },
+            title = { Text(text = title) },
+            text = {
+                if (entries.isEmpty()) {
+                    Text(text = emptyText)
+                } else {
+                    LazyColumn {
+                        items(entries, key = { it.first }) { (id, label) ->
+                            LabeledCheckbox(
+                                label = label,
+                                checked = id in selected,
+                                onCheckedChange = { checked ->
+                                    if (checked) selected.add(id) else selected.remove(id)
+                                },
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        preference.set(selected.toSet())
+                        dialogShown = false
+                    },
+                ) {
+                    Text(text = stringResource(MR.strings.action_ok))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { dialogShown = false }) {
+                    Text(text = stringResource(MR.strings.action_cancel))
+                }
+            },
+        )
+    }
 }
 
 @Composable

@@ -725,4 +725,7 @@ When this option is disabled, the gestures still work the same way, but those in
     <string name="sumi_server_default">Server default</string>
     <string name="sumi_default">default</string>
     <string name="sumi_translation_enabled">Translation enabled</string>
+    <string name="sumi_auto_translate_sources">Sources to translate after download</string>
+    <string name="sumi_auto_translate_sources_summary">Chapters already in the target language are skipped. E-Hentai galleries use their own language.</string>
+    <string name="sumi_auto_translate_no_sources">No sources installed</string>
 </resources>

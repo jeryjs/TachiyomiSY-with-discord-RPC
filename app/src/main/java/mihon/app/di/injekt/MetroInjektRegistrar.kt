@@ -17,6 +17,7 @@ import mihon.core.metro.GraphProvider
 import nl.adaptivity.xmlutil.serialization.XML
 import tachiyomi.core.common.preference.PreferenceStore
 import tachiyomi.domain.category.interactor.GetCategories
+import tachiyomi.domain.source.service.SourceManager
 import uy.kohesive.injekt.api.InjektRegistrar
 import uy.kohesive.injekt.api.TypeReference
 import java.lang.reflect.Type
@@ -49,6 +50,9 @@ class MetroInjektRegistrar(
         ConnectionsManager::class.java to { graph.connectionsManager },
         ConnectionsPreferences::class.java to { graph.connectionsPreferences },
         // SY <--
+        // Sumi --> source list for the auto-translate filter in :translation
+        SourceManager::class.java to { graph.sourceManager },
+        // Sumi <--
     )
 
     override fun <R : Any> getInstance(forType: Type): R = getInstanceOrNull(forType)

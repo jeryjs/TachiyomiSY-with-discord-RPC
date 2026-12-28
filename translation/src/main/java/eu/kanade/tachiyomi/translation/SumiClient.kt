@@ -12,6 +12,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
 import java.io.IOException
+import java.net.Proxy
 import java.net.SocketTimeoutException
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
@@ -57,9 +58,15 @@ class SumiClient(
             .build()
 
         return withContext(Dispatchers.IO) {
+            val callClient = if (isLocalOrPrivateHost(url.host)) {
+                // A device-wide HTTP proxy cannot reach its own LAN address reliably.
+                httpClient.newBuilder().proxy(Proxy.NO_PROXY).build()
+            } else {
+                httpClient
+            }
             val started = nanoTime()
             try {
-                val response = httpClient.newCall(request).await()
+                val response = callClient.newCall(request).await()
                 response.use { resp ->
                     val body = resp.body.string()
                     val latencyMs = ((nanoTime() - started) / 1_000_000L).coerceAtLeast(0)
@@ -140,6 +147,22 @@ class SumiClient(
             .callTimeout(CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
             .build()
     }
+}
+
+internal fun isLocalOrPrivateHost(host: String): Boolean {
+    val h = host.lowercase().trimEnd('.')
+    if (h == "localhost" || h.endsWith(".local")) return true
+    if (h == "::1" || h == "[::1]" || h == "0:0:0:0:0:0:0:1") return true
+    if (h.contains(':')) {
+        return h.startsWith("fe80:") || h.startsWith("fc") || h.startsWith("fd")
+    }
+    val parts = h.split('.').mapNotNull { it.toIntOrNull() }
+    if (parts.size != 4 || parts.any { it !in 0..255 }) return false
+    val (a, b) = parts
+    return a == 10 || a == 127 ||
+        (a == 192 && b == 168) ||
+        (a == 172 && b in 16..31) ||
+        (a == 169 && b == 254)
 }
 
 private suspend fun Call.await(): Response = suspendCancellableCoroutine { continuation ->

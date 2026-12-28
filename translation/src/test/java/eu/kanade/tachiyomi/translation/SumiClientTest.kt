@@ -7,6 +7,7 @@ import okhttp3.Request
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -305,6 +306,29 @@ class SumiClientTest {
         client.info("http://example.test:8080", "token")
 
         assertNotEquals(callerThread, workThread)
+    }
+
+    @Test
+    fun `local and private hosts are detected`() {
+        listOf(
+            "localhost",
+            "sumi.local",
+            "127.0.0.1",
+            "10.0.0.5",
+            "172.16.0.1",
+            "172.31.255.255",
+            "192.168.137.1",
+            "169.254.1.1",
+            "::1",
+            "fe80::1",
+            "fd00::1",
+        ).forEach { host -> assertTrue(isLocalOrPrivateHost(host), host) }
+        listOf(
+            "8.8.8.8",
+            "172.32.0.1",
+            "example.test",
+            "not-an-ip",
+        ).forEach { host -> assertFalse(isLocalOrPrivateHost(host), host) }
     }
 
     @Test

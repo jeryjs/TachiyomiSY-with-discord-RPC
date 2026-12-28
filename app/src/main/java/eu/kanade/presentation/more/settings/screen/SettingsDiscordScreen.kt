@@ -158,6 +158,9 @@ object SettingsDiscordScreen : SearchableSettings {
                             1 to stringResource(MR.strings.pref_discord_online),
                         ),
                     ),
+                    // Sumi -->
+                    Preference.PreferenceItem.InfoPreference(stringResource(MR.strings.connections_discord_info)),
+                    // Sumi <--
                 ),
             ),
             getRPCIncognitoGroup(

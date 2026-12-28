@@ -91,7 +91,8 @@ object SettingsConnectionsScreen : SearchableSettings {
                         },
                         openSettings = { navigator.push(SettingsDiscordScreen) },
                     ),
-                    Preference.PreferenceItem.InfoPreference(stringResource(MR.strings.connections_discord_info)),
+                    // Sumi --> connections_discord_info moved to SettingsDiscordScreen
+                    // Sumi <--
                     Preference.PreferenceItem.InfoPreference(stringResource(MR.strings.connections_info)),
                 ),
             ),

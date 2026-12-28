@@ -246,7 +246,7 @@ object SettingsTranslationScreen : Screen {
                     SliderPreferenceRow(
                         preference = preferences.compressionQuality,
                         title = stringResource(SYMR.strings.sumi_compression_quality),
-                        valueRange = 80..100,
+                        valueRange = 60..100,
                     )
                 }
                 item { InfoNote(stringResource(SYMR.strings.sumi_compression_summary)) }

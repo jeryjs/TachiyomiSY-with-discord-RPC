@@ -123,6 +123,32 @@ class SumiProtocolTest {
     }
 
     @Test
+    fun `job request omits null fields`() {
+        val req = SumiJobRequest(
+            image = SumiImageRef("a".repeat(64)),
+            options = SumiJobOptions(sourceLang = "auto", targetLang = "en"),
+            context = SumiJobContext(client = "tachiyomisy"),
+        )
+        val json = SumiProtocol.json.encodeToString(SumiJobRequest.serializer(), req)
+
+        assertFalse(json.contains("null"), json)
+        assertTrue(json.contains("\"source_lang\":\"auto\""), json)
+        assertFalse(json.contains("\"depth\""), json)
+        assertFalse(json.contains("\"manga\""), json)
+    }
+
+    @Test
+    fun `source lang resolves to a supported primary subtag or auto`() {
+        val supported = listOf("ja", "zh", "ko", "en")
+        assertEquals("ja", SumiSourceLang.resolve("ja", supported))
+        assertEquals("zh", SumiSourceLang.resolve("zh-Hans", supported))
+        assertEquals("ko", SumiSourceLang.resolve("KO", supported))
+        assertEquals("auto", SumiSourceLang.resolve("all", supported))
+        assertEquals("auto", SumiSourceLang.resolve(null, supported))
+        assertEquals("auto", SumiSourceLang.resolve("ja", emptyList()))
+    }
+
+    @Test
     fun `info cache round trips and ignores corrupt values`() {
         val info = SumiProtocol.json.decodeFromString<SumiInfo>(infoSample)
 

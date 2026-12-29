@@ -77,6 +77,17 @@ object SumiPositionKeys {
         )
 }
 
+/** `options.source_lang`: the manga/source content language if the server lists it, else "auto". */
+object SumiSourceLang {
+    const val AUTO = "auto"
+
+    fun resolve(hint: String?, supported: List<String>): String {
+        val primary = hint?.trim()?.substringBefore('-')?.substringBefore('_')?.lowercase()
+            ?.takeIf { it.isNotEmpty() } ?: return AUTO
+        return supported.firstOrNull { it.equals(primary, ignoreCase = true) } ?: AUTO
+    }
+}
+
 /** D9 auto rule: send the original unless a re-encode at the shared format/quality is smaller. */
 object UploadRule {
     fun interface Encoder {

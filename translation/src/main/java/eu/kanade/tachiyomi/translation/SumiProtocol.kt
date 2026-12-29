@@ -76,6 +76,9 @@ object SumiProtocol {
     val json: Json = Json {
         ignoreUnknownKeys = true
         encodeDefaults = true
+
+        // Absent, not null: older servers rejected `"x": null` (P4b).
+        explicitNulls = false
     }
 }
 

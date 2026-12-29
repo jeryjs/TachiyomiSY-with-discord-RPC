@@ -13,7 +13,7 @@ import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.ByteArrayOutputStream
-import java.io.File
+import java.io.InputStream
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -27,10 +27,13 @@ data class PageKey(
     val mangaUrl: String,
     val chapterUrl: String,
     val chapterNumber: Double,
+    /** Content language hint (manga metadata or source lang); resolved against /v1/info. */
+    val sourceLang: String? = null,
 )
 
 sealed interface PageTranslation {
-    data class Done(val file: File, val fromCache: Boolean, val millis: Long) : PageTranslation
+    /** [open] reads through the storage provider (SAF/SD card safe); never a raw File. */
+    data class Done(val open: () -> InputStream, val fromCache: Boolean, val millis: Long) : PageTranslation
     data class Failed(val failure: SumiFailure, val key: PageKey, val atMillis: Long) : PageTranslation
 }
 
@@ -85,9 +88,10 @@ class PageTranslator(
     }
 
     /** Cheap cache check (local disk only). */
-    fun cached(key: PageKey): File? {
+    fun cached(key: PageKey): (() -> InputStream)? {
         val e = cache.lookup(key.chapterId, key.pageIndex, optionsKey()) ?: return null
-        return cache.file(key.chapterId, e)?.filePath?.let(::File)
+        val f = cache.file(key.chapterId, e) ?: return null
+        return { f.openInputStream() }
     }
 
     /** Request a page; [visibleNow] puts it ahead of prefetches. Deduped per (chapter, page). */
@@ -149,7 +153,15 @@ class PageTranslator(
             val sha = SumiPositionKeys.sha256Hex(upload)
             val req = SumiJobRequest(
                 image = SumiImageRef(sha),
-                options = SumiJobOptions(targetLang = prefs.targetLanguage.get(), format = fmt, quality = q),
+                options = SumiJobOptions(
+                    sourceLang = SumiSourceLang.resolve(
+                        key.sourceLang,
+                        SumiInfoCache.decode(prefs.infoCache.get())?.languages?.source.orEmpty(),
+                    ),
+                    targetLang = prefs.targetLanguage.get(),
+                    format = fmt,
+                    quality = q,
+                ),
                 context = SumiJobContext(
                     position = SumiPositionKeys.position(key.sourceId, key.mangaUrl, key.chapterUrl, key.chapterNumber, key.pageIndex),
                     client = "tachiyomisy",

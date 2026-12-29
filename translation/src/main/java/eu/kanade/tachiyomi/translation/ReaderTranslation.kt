@@ -14,7 +14,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.io.File
+import java.io.InputStream
 import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
 
@@ -32,7 +32,7 @@ class ReaderTranslation(
 ) {
     sealed interface Display {
         data object Original : Display
-        data class Translated(val file: File, val fromCache: Boolean, val millis: Long) : Display
+        data class Translated(val open: () -> InputStream, val fromCache: Boolean, val millis: Long) : Display
         data class Failed(val failed: PageTranslation.Failed) : Display
     }
 
@@ -49,6 +49,7 @@ class ReaderTranslation(
     private val pageTicks = ConcurrentHashMap<Pair<Long, Int>, Long>()
     private val chapterOn = ConcurrentHashMap<Long, Boolean>()
     private val mangaDefault = ConcurrentHashMap<Long, Boolean>()
+    private val mangaLang = ConcurrentHashMap<Long, String>()
     private val originals = ConcurrentHashMap.newKeySet<Pair<Long, Int>>()
     private val failures = ConcurrentHashMap<Pair<Long, Int>, PageTranslation.Failed>()
 
@@ -74,6 +75,7 @@ class ReaderTranslation(
     suspend fun decideManga(manga: tachiyomi.domain.manga.model.Manga, sourceLang: String?) {
         if (mangaDefault.containsKey(manga.id)) return
         val hint = runCatching { languageHint.await(manga) }.getOrNull()
+        (hint ?: sourceLang)?.let { mangaLang.putIfAbsent(manga.id, it) }
         val on = AutoTranslateFilter.shouldAutoTranslate(
             sourceId = manga.source,
             sourceLang = sourceLang,
@@ -83,6 +85,9 @@ class ReaderTranslation(
         )
         mangaDefault.putIfAbsent(manga.id, on)
     }
+
+    /** Content language for `options.source_lang` (known after [decideManga]). */
+    fun contentLang(mangaId: Long): String? = mangaLang[mangaId]
 
     fun isActive(chapterId: Long, mangaId: Long) =
         enabled && (chapterOn[chapterId] ?: mangaDefault[mangaId] ?: false)
@@ -120,14 +125,14 @@ class ReaderTranslation(
         isActive(key.chapterId, key.mangaId) && (key.chapterId to key.pageIndex) !in originals
 
     /** Local cache hit (no network), or null. */
-    fun cachedFile(key: PageKey): File? = if (wantsTranslation(key)) translator.cached(key) else null
+    fun cachedStream(key: PageKey): (() -> InputStream)? = if (wantsTranslation(key)) translator.cached(key) else null
 
     suspend fun display(key: PageKey, original: () -> ByteArray): Display {
         val k = key.chapterId to key.pageIndex
         if (!wantsTranslation(key)) return Display.Original
         failures[k]?.let { return Display.Failed(it) }
         return when (val r = translator.translate(key, visibleNow = current == k, bytes = original)) {
-            is PageTranslation.Done -> Display.Translated(r.file, r.fromCache, r.millis)
+            is PageTranslation.Done -> Display.Translated(r.open, r.fromCache, r.millis)
             is PageTranslation.Failed -> {
                 failures[k] = r
                 Display.Failed(r)

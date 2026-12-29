@@ -48,6 +48,7 @@ object SumiReader {
             mangaUrl = manga.url,
             chapterUrl = ch.url,
             chapterNumber = ch.chapterNumber,
+            sourceLang = vm.readerTranslation.contentLang(ch.mangaId) ?: vm.state.value.source?.lang,
         )
     }
 
@@ -84,9 +85,9 @@ object SumiReader {
         if (manga != null) rt.decideManga(manga, vm.state.value.source?.lang)
         if (!rt.wantsTranslation(key)) return original
         val t0 = System.nanoTime()
-        rt.cachedFile(key)?.let { f ->
+        rt.cachedStream(key)?.let { open ->
             log(key, "cache", t0)
-            return { f.inputStream() }
+            return open
         }
         val bytes = withContext(Dispatchers.IO) { original().use { it.readBytes() } }
         if (ImageUtil.isAnimatedAndSupported(Buffer().write(bytes))) return original
@@ -95,8 +96,7 @@ object SumiReader {
             ReaderTranslation.Display.Original -> original
             is ReaderTranslation.Display.Translated -> {
                 log(key, if (d.fromCache) "cache" else "server", t0)
-                val file = d.file
-                return { file.inputStream() }
+                d.open
             }
             is ReaderTranslation.Display.Failed -> throw SumiPageException(d.failed)
         }

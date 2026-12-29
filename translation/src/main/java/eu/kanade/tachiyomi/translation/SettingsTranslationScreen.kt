@@ -270,6 +270,20 @@ object SettingsTranslationScreen : Screen {
                     )
                 }
                 item {
+                    SliderPreferenceRow(
+                        preference = preferences.prefetchPages,
+                        title = stringResource(SYMR.strings.translation_prefetch_pages),
+                        valueRange = 0..10,
+                    )
+                }
+                item {
+                    SwitchPreferenceRow(
+                        preference = preferences.prefetchNextChapter,
+                        title = stringResource(SYMR.strings.translation_prefetch_next_chapter),
+                        subtitle = stringResource(SYMR.strings.translation_prefetch_next_chapter_summary),
+                    )
+                }
+                item {
                     SwitchPreferenceRow(
                         preference = preferences.debugBoxes,
                         title = stringResource(SYMR.strings.sumi_debug_boxes),

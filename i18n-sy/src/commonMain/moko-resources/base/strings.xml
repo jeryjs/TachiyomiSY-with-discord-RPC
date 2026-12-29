@@ -760,4 +760,9 @@ When this option is disabled, the gestures still work the same way, but those in
     <string name="sumi_translation_queued">Waiting to translate</string>
     <string name="sumi_translation_failed_pages">%1$d pages failed. Tap to retry, long-press for details</string>
     <string name="sumi_error_details">Details</string>
+    <string name="translation_notification_channel">Translation</string>
+    <string name="translation_notification_translating">Translating chapters</string>
+    <string name="translation_prefetch_pages">Prefetch-translate pages ahead</string>
+    <string name="translation_prefetch_next_chapter">Also prefetch-translate next chapter</string>
+    <string name="translation_prefetch_next_chapter_summary">Continues into the next chapter once the reader has loaded it. Never delays the page you are reading.</string>
 </resources>

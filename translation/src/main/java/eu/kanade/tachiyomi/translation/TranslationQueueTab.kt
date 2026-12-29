@@ -11,6 +11,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -29,7 +32,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
@@ -37,6 +40,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.DragHandle
 import mihon.icons.materialsymbols.rounded.MoreVert
@@ -47,36 +51,53 @@ import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.sy.SYMR
+import tachiyomi.presentation.core.components.material.TabText
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.screens.EmptyScreen
 
 /**
  * P6 "Translations" tab of the download queue screen. The screen keeps its own bar, actions and FAB;
- * while this tab is selected it shows [Actions], [Fab] and [Content] instead. Hidden when the master
+ * while this tab is selected it shows [Actions], [Fab] and the translation list instead. [Tabs] and
+ * [Pager] share one [PagerState] (swipe or tap, like TabbedScreen/Library). Hidden when the master
  * switch is off.
  */
 @Stable
-class TranslationQueueTab internal constructor(internal val bt: BackgroundTranslation) {
-    internal var index by mutableStateOf(0)
+class TranslationQueueTab internal constructor(internal val bt: BackgroundTranslation, private val pager: PagerState) {
     internal var visible by mutableStateOf(false)
 
-    val selected: Boolean get() = visible && index == 1
+    val selected: Boolean get() = visible && pager.currentPage == 1
 
+    /** Same row, Tab colours and TabText badge as the Library/TabbedScreen tabs. */
     @Composable
     fun Tabs() {
         if (!visible) return
         val q by bt.queue.queue.collectAsState()
-        PrimaryTabRow(selectedTabIndex = index) {
-            Tab(selected = index == 0, onClick = { index = 0 }, text = { Text(stringResource(MR.strings.label_download_queue)) })
-            Tab(
-                selected = index == 1,
-                onClick = { index = 1 },
-                text = {
-                    val label = stringResource(SYMR.strings.sumi_translations_tab)
-                    Text(if (q.isEmpty()) label else label + " (" + q.size + ")")
-                },
-            )
+        val scope = rememberCoroutineScope()
+        PrimaryTabRow(selectedTabIndex = pager.currentPage) {
+            listOf(
+                stringResource(MR.strings.label_download_queue) to null,
+                stringResource(SYMR.strings.sumi_translations_tab) to q.size.takeIf { it > 0 },
+            ).forEachIndexed { i, (label, badge) ->
+                Tab(
+                    selected = pager.currentPage == i,
+                    onClick = { scope.launch { pager.animateScrollToPage(i) } },
+                    text = { TabText(text = label, badgeCount = badge) },
+                    unselectedContentColor = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+        }
+    }
+
+    /** Download queue [content] as page 0, translations as page 1; just [content] when hidden. */
+    @Composable
+    fun Pager(contentPadding: PaddingValues, content: @Composable () -> Unit) {
+        if (!visible) {
+            content()
+            return
+        }
+        HorizontalPager(state = pager, modifier = Modifier.fillMaxSize(), verticalAlignment = Alignment.Top) { page ->
+            if (page == 0) content() else Content(contentPadding)
         }
     }
 
@@ -116,7 +137,7 @@ class TranslationQueueTab internal constructor(internal val bt: BackgroundTransl
     }
 
     @Composable
-    fun Content(contentPadding: PaddingValues) {
+    private fun Content(contentPadding: PaddingValues) {
         val q by bt.queue.queue.collectAsState()
         if (q.isEmpty()) {
             EmptyScreen(stringRes = SYMR.strings.sumi_no_translations, modifier = Modifier.padding(contentPadding))
@@ -129,12 +150,10 @@ class TranslationQueueTab internal constructor(internal val bt: BackgroundTransl
 @Composable
 fun rememberTranslationQueueTab(): TranslationQueueTab {
     val bt = backgroundTranslation()
-    val tab = remember { TranslationQueueTab(bt) }
-    var index by rememberSaveable { mutableStateOf(0) }
+    val pager = rememberPagerState { 2 }
+    val tab = remember(pager) { TranslationQueueTab(bt, pager) }
     val on by remember { bt.prefs.enabled.changes() }.collectAsState(bt.prefs.enabled.get())
     LaunchedEffect(on) { tab.visible = on }
-    LaunchedEffect(tab.index) { index = tab.index }
-    LaunchedEffect(Unit) { tab.index = index }
     return tab
 }
 

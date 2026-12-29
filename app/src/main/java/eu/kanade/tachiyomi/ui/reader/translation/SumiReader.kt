@@ -4,6 +4,9 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.graphics.PointF
+import androidx.lifecycle.viewModelScope
+import ca.mpreg.imagedecoder.ImageDecoder
+import com.davemorrissey.labs.subscaleview.CropBorders
 import android.view.View
 import com.davemorrissey.labs.subscaleview.SubsamplingScaleImageView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -24,12 +27,14 @@ import eu.kanade.tachiyomi.ui.reader.viewer.webtoon.WebtoonStripImageView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import logcat.LogPriority
 import okio.Buffer
 import tachiyomi.core.common.util.system.ImageUtil
 import tachiyomi.core.common.util.system.logcat
 import java.io.InputStream
+import java.util.WeakHashMap
 
 /**
  * Sumi (P4/P5): the only :app code of reader translation. Maps reader types to :translation
@@ -38,7 +43,13 @@ import java.io.InputStream
  */
 object SumiReader {
 
-    private const val PREFETCH_AHEAD = 3
+
+    /** P7: border-crop rect SSIV shows for a pager overlay (null = whole image / not known yet). */
+    private class CropBox {
+        @Volatile var rect: IntArray? = null
+    }
+
+    private val pagerCrops = WeakHashMap<StreamOverlay, CropBox>()
 
     private fun source(page: ReaderPage): ReaderPage = (page as? InsertPage)?.parent ?: page
 
@@ -69,6 +80,7 @@ object SumiReader {
     /** P5: the live overlay of one holder's [host]. Pager maps through SSIV, webtoon by width. */
     fun overlay(host: ReaderPageImageView, vm: ReaderViewModel, webtoon: Boolean): StreamOverlay {
         val pt = PointF()
+        val box = if (webtoon) null else CropBox()
         val mapper = if (webtoon) {
             TranslationOverlayView.Mapper { rect, w, h, out ->
                 val v = host.sumiPageView as? WebtoonStripImageView ?: return@Mapper false
@@ -77,6 +89,7 @@ object SumiReader {
         } else {
             TranslationOverlayView.Mapper { rect, w, h, out ->
                 val v = host.sumiPageView as? SubsamplingScaleImageView ?: return@Mapper false
+                val crop = box?.rect
                 if (!v.isReady || v.sourceToViewCoord(0f, 0f, pt) == null) return@Mapper false
                 OverlayMapping.pager(
                     rect, w, h, v.sWidth, v.sHeight,
@@ -85,6 +98,7 @@ object SumiReader {
                     tx = pt.x + v.left,
                     ty = pt.y + v.top,
                     out = out,
+                    crop = crop,
                 )
             }
         }
@@ -96,6 +110,7 @@ object SumiReader {
             { vm.readerTranslation.prefs.markPosition.get() },
         )
         host.sumiStateChanged = overlay::invalidate
+        if (box != null) pagerCrops[overlay] = box
         return overlay
     }
 
@@ -141,9 +156,9 @@ object SumiReader {
         }
         val bytes = withContext(Dispatchers.IO) { original().use { it.readBytes() } }
         if (ImageUtil.isAnimatedAndSupported(Buffer().write(bytes))) return original.also { overlay?.stop() }
-        prefetch(vm, source(page))
         if (overlay != null && rt.prefs.stream.get()) {
-            overlay.start(key, rt.prefs.debugBoxes.get(), { rt.translator.stream(key) { bytes } }) { rt.refresh(key) }
+            pagerCrops[overlay]?.let { box -> trackCrop(vm, box, overlay, bytes) }
+            overlay.start(key, rt.prefs.debugBoxes.get(), { rt.translator.stream(key, rt.visibleFlow(key)) { bytes } }) { rt.refresh(key) }
             return { bytes.inputStream() }
         }
         overlay?.stop()
@@ -157,26 +172,60 @@ object SumiReader {
         }
     }
 
+    /**
+     * P7: with crop_borders the pager shows SSIV's cropped region; compute the same rect (same
+     * library calls and sampling as SSIV's Decoder) off the main thread, then redraw the overlay.
+     */
+    private fun trackCrop(vm: ReaderViewModel, box: CropBox, overlay: StreamOverlay, bytes: ByteArray) {
+        box.rect = null
+        if (!vm.readerPreferences.cropBorders.get()) return
+        vm.viewModelScope.launch(Dispatchers.Default) {
+            val rect = runCatching { ssivCrop(bytes) }.getOrNull()
+            withContext(Dispatchers.Main) {
+                box.rect = rect
+                overlay.invalidate()
+            }
+        }
+    }
+
+    private fun ssivCrop(bytes: ByteArray): IntArray? = ImageDecoder.open(bytes.inputStream()).use { d ->
+        if (d.isHdr) return null
+        val s = OverlayMapping.ssivSample(d.width, d.height)
+        d.decode(null, s).use { f ->
+            OverlayMapping.ssivCrop(d.width, d.height, s, f.width, f.height, CropBorders.findCropBorders(f.toByteArray(), f.width, f.height))
+        }
+    }
+
     private fun log(key: PageKey, how: String, t0: Long) {
         logcat(LogPriority.INFO, tag = "SumiReader") {
             "page ch=" + key.chapterId + " p=" + key.pageIndex + " via=" + how + " ms=" + (System.nanoTime() - t0) / 1_000_000
         }
     }
 
+    /**
+     * P7: background (lowest priority) translation of the next N loaded pages, continuing into the next
+     * chapter when enabled and the reader has loaded it. Pages the loader has not fetched yet are skipped
+     * (no extra source traffic); the visible page always goes first (stream priority on the server).
+     */
     private fun prefetch(vm: ReaderViewModel, page: ReaderPage) {
+        val rt = vm.readerTranslation
+        var left = rt.prefs.prefetchPages.get()
+        if (left <= 0 || !rt.enabled) return
         val pages = page.chapter.pages ?: return
-        for (i in page.index + 1..minOf(page.index + PREFETCH_AHEAD, pages.lastIndex)) {
-            val next = pages[i]
-            val fn = next.stream ?: continue
-            if (next.status != Page.State.Ready) continue
-            val key = key(vm, next) ?: continue
-            vm.readerTranslation.prefetch(key) { fn().use { it.readBytes() } }
+        val next = if (rt.prefs.prefetchNextChapter.get()) vm.state.value.viewerChapters?.nextChapter?.pages.orEmpty() else emptyList()
+        for (p in pages.drop(page.index + 1) + next) {
+            if (left-- <= 0) break
+            val fn = p.stream ?: continue
+            if (p.status != Page.State.Ready) continue
+            val key = key(vm, p) ?: continue
+            rt.prefetch(key) { fn().use { it.readBytes() } }
         }
     }
 
     fun onPageSelected(vm: ReaderViewModel, page: ReaderPage) {
         val p = source(page)
         vm.readerTranslation.setCurrent(p.chapter.chapter.id, p.index)
+        prefetch(vm, p)
     }
 
     /** Tap-retry: true if this was a translation failure (handled here). */

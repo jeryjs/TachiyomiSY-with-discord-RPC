@@ -37,7 +37,7 @@ class ReaderTranslation(
     }
 
     val translator by lazy {
-        PageTranslator(prefs, storage.cache, blacklist = ::blacklistSource)
+        PageTranslator(prefs, storage.cache, blacklist = ::blacklistSource, trace = { android.util.Log.i("SumiPhase", it) })
     }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -57,8 +57,16 @@ class ReaderTranslation(
     private var epoch = 0L
     private val failures = ConcurrentHashMap<Pair<Long, Int>, PageTranslation.Failed>()
 
-    @Volatile
-    private var current: Pair<Long, Int>? = null
+    private val currentFlow = MutableStateFlow<Pair<Long, Int>?>(null)
+    private val current: Pair<Long, Int>? get() = currentFlow.value
+
+    /** P7: true while [key] is the page the reader shows (drives stream vs background priority). */
+    fun visibleFlow(key: PageKey): Flow<Boolean> =
+        currentFlow.map { isVisible(it, key) }.distinctUntilChanged()
+
+    /** Visible = the current page, or any page of a chapter none of whose pages was selected yet (opening). */
+    internal fun isVisible(cur: Pair<Long, Int>?, key: PageKey) =
+        cur == null || cur.first != key.chapterId || cur.second == key.pageIndex
 
     val enabled: Boolean get() = prefs.enabled.get()
 
@@ -119,7 +127,7 @@ class ReaderTranslation(
     }
 
     fun setCurrent(chapterId: Long, pageIndex: Int) {
-        current = chapterId to pageIndex
+        currentFlow.value = chapterId to pageIndex
         translator.promote(chapterId, pageIndex)
     }
 
@@ -155,6 +163,7 @@ class ReaderTranslation(
     /** Background prefetch; failures are not recorded (the visible request retries). */
     fun prefetch(key: PageKey, original: () -> ByteArray) {
         if (!wantsTranslation(key) || failures.containsKey(key.chapterId to key.pageIndex)) return
+        if (translator.cached(key) != null) return
         scope.launch { translator.translate(key, visibleNow = false, bytes = original) }
     }
 

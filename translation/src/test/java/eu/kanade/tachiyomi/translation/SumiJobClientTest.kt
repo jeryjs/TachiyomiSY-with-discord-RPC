@@ -176,4 +176,16 @@ class SumiJobClientTest {
         assertEquals("busy", e.failure.code)
         assertEquals(503, e.failure.httpStatus)
     }
+
+    @Test
+    fun `lossy sources pass through at high quality without encoding`() {
+        val jpeg = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte()) + ByteArray(97)
+        val webp = "RIFF\u0000\u0000\u0000\u0000WEBPVP8 ".toByteArray(Charsets.ISO_8859_1) + ByteArray(84)
+        val lossless = "RIFF\u0000\u0000\u0000\u0000WEBPVP8L".toByteArray(Charsets.ISO_8859_1) + ByteArray(84)
+        val never = UploadRule.Encoder { _, _, _ -> error("must not encode") }
+        assertFalse(UploadRule.choose(jpeg, "webp", 95, never).reencoded)
+        assertFalse(UploadRule.choose(webp, "webp", 90, never).reencoded)
+        assertTrue(UploadRule.choose(jpeg, "webp", 80) { _, _, _ -> ByteArray(10) }.reencoded)
+        assertTrue(UploadRule.choose(lossless, "webp", 95) { _, _, _ -> ByteArray(10) }.reencoded)
+    }
 }

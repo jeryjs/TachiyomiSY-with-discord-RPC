@@ -46,6 +46,11 @@ class TranslationPreferences(
     val stream: Preference<Boolean> = preferenceStore.getBoolean("pref_translation_stream", true)
 
     /** Outline detected bubbles: live overlay and final page (server option `debug_boxes`). */
+    // P7: pages ahead of the current one translated in the background (0 = off)
+    val prefetchPages: Preference<Int> = preferenceStore.getInt("pref_translation_prefetch_pages", 3)
+
+    val prefetchNextChapter: Preference<Boolean> = preferenceStore.getBoolean("pref_translation_prefetch_next_chapter", false)
+
     val debugBoxes: Preference<Boolean> = preferenceStore.getBoolean("pref_translation_debug_boxes", false)
 
     /** Where the per-page progress ring and its error icon sit (one spot for both). */

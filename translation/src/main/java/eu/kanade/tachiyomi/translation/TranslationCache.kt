@@ -112,6 +112,10 @@ class TranslationCache(
             .mapNotNull { dir.findFile(fileName(it.page, it.ext)) }
     }
 
+    /** P7: this exact source image was sent before (retranslate / options change): the server likely has it. */
+    fun knowsSource(chapterId: Long, sourceSha: String): Boolean =
+        loadIndex(chapterId).entries.values.any { it.source == sourceSha }
+
     fun hasChapter(chapterId: Long): Boolean = loadIndex(chapterId).entries.isNotEmpty()
 
     fun deleteChapter(chapterId: Long) = deleteChapters(listOf(chapterId))

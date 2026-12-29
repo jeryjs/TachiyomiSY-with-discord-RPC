@@ -99,13 +99,28 @@ object UploadRule {
 
     data class Choice(val bytes: ByteArray, val reencoded: Boolean)
 
+    /**
+     * P7: an already-lossy page (JPEG, lossy WebP) re-encoded at quality >= [PASSTHROUGH_QUALITY] only
+     * adds loss and is not smaller (P0b/P0b2), so it is sent as-is without paying a full decode+encode
+     * (~2.4 s per page on the M52). PNG and other sources still try the re-encode.
+     */
     fun choose(original: ByteArray, format: String, quality: Int, encoder: Encoder): Choice {
+        if (quality >= PASSTHROUGH_QUALITY && isLossy(original)) return Choice(original, false)
         val re = runCatching { encoder.encode(original, format, quality) }.getOrNull()
         return if (re != null && re.isNotEmpty() && re.size < original.size) {
             Choice(re, true)
         } else {
             Choice(original, false)
         }
+    }
+
+    const val PASSTHROUGH_QUALITY = 90
+
+    fun isLossy(b: ByteArray): Boolean {
+        if (b.size >= 3 && b[0] == 0xFF.toByte() && b[1] == 0xD8.toByte() && b[2] == 0xFF.toByte()) return true
+        if (b.size < 16 || String(b, 0, 4, Charsets.ISO_8859_1) != "RIFF" || String(b, 8, 4, Charsets.ISO_8859_1) != "WEBP") return false
+        // VP8 = lossy; VP8X (extended) is lossy unless it carries an ALPH-free VP8L chunk: be conservative
+        return String(b, 12, 4, Charsets.ISO_8859_1) == "VP8 "
     }
 }
 

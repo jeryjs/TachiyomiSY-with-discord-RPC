@@ -31,6 +31,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
 import mihon.core.metro.metroGraph
+import tachiyomi.core.common.i18n.stringResource
+import tachiyomi.i18n.sy.SYMR
 
 /**
  * Foreground worker owning the translation queue's run (DownloadWorker pattern). Stops when the queue is
@@ -46,11 +48,11 @@ class TranslationWorker(context: Context, params: WorkerParameters) : CoroutineW
     private fun foregroundInfo(text: String?): ForegroundInfo {
         NotificationManagerCompat.from(applicationContext).createNotificationChannel(
             NotificationChannelCompat.Builder(CHANNEL, NotificationManager.IMPORTANCE_LOW)
-                .setName("Translation")
+                .setName(applicationContext.stringResource(SYMR.strings.translation_notification_channel))
                 .build(),
         )
         val n = NotificationCompat.Builder(applicationContext, CHANNEL)
-            .setContentTitle("Translating chapters")
+            .setContentTitle(applicationContext.stringResource(SYMR.strings.translation_notification_translating))
             .setContentText(text)
             .setSmallIcon(android.R.drawable.stat_sys_download)
             .setOngoing(true)

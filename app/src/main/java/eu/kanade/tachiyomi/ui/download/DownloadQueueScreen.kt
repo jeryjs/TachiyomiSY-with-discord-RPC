@@ -234,18 +234,13 @@ object DownloadQueueScreen : Screen() {
                 )
             },
         ) { contentPadding ->
-            // Sumi -->
-            if (sumiTab.selected) {
-                sumiTab.Content(contentPadding)
-                return@Scaffold
-            }
-            // Sumi <--
+            sumiTab.Pager(contentPadding) { // Sumi
             if (downloadList.isEmpty()) {
                 EmptyScreen(
                     stringRes = MR.strings.information_no_downloads,
                     modifier = Modifier.padding(contentPadding),
                 )
-                return@Scaffold
+                return@Pager // Sumi
             }
 
             DownloadQueueList(
@@ -259,6 +254,7 @@ object DownloadQueueScreen : Screen() {
                 onCancelSeries = viewModel::cancelSeries,
                 modifier = Modifier.nestedScroll(nestedScrollConnection),
             )
+            } // Sumi
         }
     }
 }

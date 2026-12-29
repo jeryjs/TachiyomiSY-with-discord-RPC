@@ -8,9 +8,12 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
@@ -79,6 +82,8 @@ class PageTranslator(
     private val clientFactory: (String, String) -> SumiJobClient = { e, t -> SumiJobClient(e, t) },
     parallel: Int = 2,
     private val patchDecoder: (ByteArray) -> Bitmap? = { BitmapFactory.decodeByteArray(it, 0, it.size) },
+    /** P7 phase timestamps (logcat in the app, no-op in tests). */
+    private val trace: (String) -> Unit = {},
 ) {
     private class Job(val key: PageKey, val bytes: () -> ByteArray, visible: Boolean) {
         val out = CompletableDeferred<PageTranslation>()
@@ -102,6 +107,11 @@ class PageTranslator(
     private val visibleQ = Channel<Job>(Channel.UNLIMITED)
     private val backgroundQ = Channel<Job>(Channel.UNLIMITED)
     private val clientLock = Mutex()
+
+    /** P7: just-finished results served from memory while the (SAF, SD card) cache write runs off the swap path. */
+    private val recent = object : LinkedHashMap<Pair<Long, Int>, Pair<String, ByteArray>>(8, 0.75f, true) {
+        override fun removeEldestEntry(e: MutableMap.MutableEntry<Pair<Long, Int>, Pair<String, ByteArray>>) = size > RECENT
+    }
     private var client: Pair<String, SumiJobClient>? = null
 
     init {
@@ -129,6 +139,9 @@ class PageTranslator(
 
     /** Cheap cache check (local disk only). */
     fun cached(key: PageKey): (() -> InputStream)? {
+        synchronized(recent) { recent[key.chapterId to key.pageIndex] }?.takeIf { it.first == optionsKey() }?.let { (_, b) ->
+            return { b.inputStream() }
+        }
         val e = cache.lookup(key.chapterId, key.pageIndex, optionsKey()) ?: return null
         val f = cache.file(key.chapterId, e) ?: return null
         return { f.openInputStream() }
@@ -175,7 +188,7 @@ class PageTranslator(
      * `done` downloads and caches the final page before [StreamUpdate.Done]. Cancelling the collector
      * cancels the stream and DELETEs the job (refcount -1) unless it already ended.
      */
-    fun stream(key: PageKey, bytes: () -> ByteArray): Flow<StreamUpdate> = channelFlow {
+    fun stream(key: PageKey, visible: Flow<Boolean> = flowOf(true), bytes: () -> ByteArray): Flow<StreamUpdate> = channelFlow {
         val started = System.nanoTime()
         val ms = { (System.nanoTime() - started) / 1_000_000 }
         if (cached(key) != null) {
@@ -185,22 +198,50 @@ class PageTranslator(
         var c: SumiJobClient? = null
         var jobId: String? = null
         var terminal = false
+        val tag = "p=" + key.pageIndex + " "
         try {
-            val p = prepare(key, bytes, "stream")
+            // P7: a neighbour page (not current) runs as background so it never starves the visible one
+            val shown = visible.first()
+            val p = prepare(key, bytes, if (shown) "stream" else "background")
+            trace(tag + "prepare ms=" + ms() + " bytes=" + p.upload.size)
             val cl = client().also { c = it }
             val up: (Float) -> Unit = { trySend(StreamUpdate.Transfer(true, it)) }
             val down: (Float) -> Unit = { trySend(StreamUpdate.Transfer(false, it)) }
-            val st = cl.submit(p.sha, { p.upload }, p.request, confidentPut = !cache.hasChapter(key.chapterId), onUpload = up)
+            val st = cl.submit(p.sha, { p.upload }, p.request, confidentPut = !cache.knowsSource(key.chapterId, p.sha), onUpload = up)
             jobId = st.id
+            trace(tag + "submitted ms=" + ms() + " state=" + st.state)
             if (st.isTerminal) {
                 terminal = true
                 send(toUpdate(finish(cl, key, p, st.id, st.state, st.result, st.error, ms, down)))
                 return@channelFlow
             }
+            if (!shown) {
+                // Wait (no polling delay: long-poll) until the page becomes current or the job ends.
+                val ended = async {
+                    var s = st
+                    while (!s.isTerminal) s = cl.jobState(s.id, WAIT_S)
+                    s
+                }
+                val becameVisible = async { visible.first { it } }
+                val end = select {
+                    ended.onAwait { it }
+                    becameVisible.onAwait { null }
+                }
+                if (end != null) {
+                    becameVisible.cancel()
+                    terminal = true
+                    trace(tag + "background-done ms=" + ms())
+                    send(toUpdate(finish(cl, key, p, end.id, end.state, end.result, end.error, ms, down)))
+                    return@channelFlow
+                }
+                ended.cancel()
+                trace(tag + "visible ms=" + ms())
+            }
             cl.events(st.id, inlineLimit()).collect { ev ->
                 when (ev) {
                     is SumiStreamEvent.Snapshot -> {
                         val s = ev.snapshot
+                        trace(tag + "snapshot ms=" + ms() + " stage=" + s.stage + " q=" + s.queuePosition)
                         val size = s.size?.takeIf { it.size == 2 && it[0] > 0 && it[1] > 0 }
                         send(
                             StreamUpdate.Snapshot(
@@ -213,11 +254,15 @@ class PageTranslator(
                             ),
                         )
                     }
-                    is SumiStreamEvent.Stage -> send(StreamUpdate.Stage(ev.stage, ev.queuePosition))
+                    is SumiStreamEvent.Stage -> {
+                        trace(tag + "stage ms=" + ms() + " " + ev.stage)
+                        send(StreamUpdate.Stage(ev.stage, ev.queuePosition))
+                    }
                     is SumiStreamEvent.Blocks -> send(StreamUpdate.Blocks(ev.blocks))
                     is SumiStreamEvent.Patch -> decode(cl, ev.patch)?.let { send(StreamUpdate.Patch(it)) }
                     is SumiStreamEvent.Done -> {
                         terminal = true
+                        trace(tag + "sse-done ms=" + ms())
                         send(toUpdate(finish(cl, key, p, st.id, "done", ev.result, null, ms, down)))
                     }
                     is SumiStreamEvent.Failed -> {
@@ -279,7 +324,9 @@ class PageTranslator(
     }
 
     private fun prepare(key: PageKey, bytes: () -> ByteArray, priority: String): Prepared {
+        val t0 = System.nanoTime()
         val original = bytes()
+        val t1 = System.nanoTime()
         val fmt = formatName()
         val q = prefs.compressionQuality.get()
         val upload = when (prefs.compressionFormat.get()) {
@@ -289,7 +336,12 @@ class PageTranslator(
                 .minBy { it.bytes.size }
             else -> UploadRule.choose(original, fmt, q, encoder)
         }.bytes
+        val t2 = System.nanoTime()
         val sha = SumiPositionKeys.sha256Hex(upload)
+        trace(
+            "p=" + key.pageIndex + " read ms=" + (t1 - t0) / 1_000_000 + " encode ms=" + (t2 - t1) / 1_000_000 +
+                " sha ms=" + (System.nanoTime() - t2) / 1_000_000 + " orig=" + original.size + " up=" + upload.size,
+        )
         val req = SumiJobRequest(
             image = SumiImageRef(sha),
             options = SumiJobOptions(
@@ -330,15 +382,19 @@ class PageTranslator(
             if (f.blacklistsSource) blacklist(key.sourceId)
             return PageTranslation.Failed(f, key, System.currentTimeMillis())
         }
+        val t = System.nanoTime()
         val result = c.getBlob(resultSha, onDownload)
+        val t2 = System.nanoTime()
         val entry = TranslationCache.Entry(key.pageIndex, p.format, p.sha, jobId, resultSha, p.optionsKey, 0)
-        cache.put(key.chapterId, key.mangaId, key.online, entry, result)
-        val f = cached(key) ?: return PageTranslation.Failed(
-            SumiFailure("storage", "Could not write translation"),
-            key,
-            System.currentTimeMillis(),
-        )
-        return PageTranslation.Done(f, false, millis())
+        val k = key.chapterId to key.pageIndex
+        synchronized(recent) { recent[k] = p.optionsKey to result }
+        trace("p=" + key.pageIndex + " result-get ms=" + (t2 - t) / 1_000_000 + " bytes=" + result.size)
+        scope.launch {
+            val w = System.nanoTime()
+            cache.put(key.chapterId, key.mangaId, key.online, entry, result)
+            trace("p=" + key.pageIndex + " cache-write ms=" + (System.nanoTime() - w) / 1_000_000 + " (off the swap path)")
+        }
+        return PageTranslation.Done({ result.inputStream() }, false, millis())
     }
 
     private suspend fun execute(key: PageKey, bytes: () -> ByteArray, priority: String): PageTranslation {
@@ -349,7 +405,7 @@ class PageTranslator(
             val p = prepare(key, bytes, priority)
             val c = client()
             // Nothing of this chapter translated yet -> server almost surely lacks the page: confident PUT.
-            var st = c.submit(p.sha, { p.upload }, p.request, confidentPut = !cache.hasChapter(key.chapterId))
+            var st = c.submit(p.sha, { p.upload }, p.request, confidentPut = !cache.knowsSource(key.chapterId, p.sha))
             while (!st.isTerminal) st = c.jobState(st.id, WAIT_S)
             finish(c, key, p, st.id, st.state, st.result, st.error, ms)
         } catch (e: CancellationException) {
@@ -361,6 +417,7 @@ class PageTranslator(
 
     companion object {
         private const val WAIT_S = 30
+        private const val RECENT = 6
         private const val DEFAULT_INLINE_BYTES = 256L * 1024
     }
 }

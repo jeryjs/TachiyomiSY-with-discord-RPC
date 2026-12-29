@@ -117,10 +117,15 @@ class BackgroundTranslation(
     }
 
     /** DownloadManager hook: a deleted chapter loses its translation too (D10). */
-    fun onChaptersDeleted(chapterIds: Collection<Long>) = deleteTranslations(chapterIds)
+    fun onChaptersDeleted(chapterIds: Collection<Long>) =
+        deleteTranslations(storage.originalDeleteGuard.deletable(chapterIds))
 
     fun onMangaDeleted(mangaId: Long) {
-        queue.remove(queue.queue.value.filter { it.task.mangaId == mangaId }.map { it.chapterId })
+        queue.remove(
+            storage.originalDeleteGuard.deletable(
+                queue.queue.value.filter { it.task.mangaId == mangaId }.map { it.chapterId },
+            ),
+        )
         storage.deleteManga(mangaId)
     }
 

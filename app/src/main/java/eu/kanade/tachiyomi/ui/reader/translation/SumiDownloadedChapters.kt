@@ -6,9 +6,10 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
-import eu.kanade.tachiyomi.data.download.DownloadCache
+import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.data.download.DownloadProvider
 import eu.kanade.tachiyomi.translation.DownloadedChapters
+import eu.kanade.tachiyomi.translation.TranslationStorage
 import eu.kanade.tachiyomi.util.lang.compareToCaseInsensitiveNaturalOrder
 import eu.kanade.tachiyomi.util.storage.CbzCrypto
 import kotlinx.coroutines.Dispatchers
@@ -31,11 +32,13 @@ import java.io.ByteArrayInputStream
 class SumiDownloadedChapters(
     private val context: Context,
     private val provider: DownloadProvider,
-    private val cache: DownloadCache,
     private val sourceManager: SourceManager,
     private val getManga: GetManga,
     private val getChapter: GetChapter,
     private val cbzCrypto: CbzCrypto,
+    private val storage: TranslationStorage,
+    // Lazy: DownloadManager -> BackgroundTranslation -> this
+    private val downloadManager: Lazy<DownloadManager>,
 ) : DownloadedChapters {
 
     private suspend fun find(mangaId: Long, chapterId: Long): Triple<tachiyomi.domain.manga.model.Manga, tachiyomi.domain.chapter.model.Chapter, UniFile>? {
@@ -76,11 +79,16 @@ class SumiDownloadedChapters(
         }
     }
 
-    /** Only the source pages: never DownloadManager.deleteChapters, whose hook would delete the translation too. */
+    /**
+     * D10 through the app's own chapter delete, so "Delete original" honours the same rules as delete after
+     * read (excluded categories, bookmarked chapters) and cleans up like it; the guard keeps the translation.
+     */
     override suspend fun deleteOriginal(mangaId: Long, chapterId: Long): Boolean = withContext(Dispatchers.IO) {
-        val (manga, chapter, dir) = find(mangaId, chapterId) ?: return@withContext false
-        if (!dir.delete()) return@withContext false
-        cache.removeChapters(listOf(chapter), manga)
-        true
+        val (manga, chapter, _) = find(mangaId, chapterId) ?: return@withContext false
+        val source = sourceManager.get(manga.source) ?: return@withContext false
+        storage.originalDeleteGuard.deleteOriginal(chapterId) {
+            downloadManager.value.deleteChapters(listOf(chapter), manga, source)
+            provider.findChapterDir(chapter.name, chapter.scanlator, chapter.url, manga.ogTitle, source) == null
+        }
     }
 }

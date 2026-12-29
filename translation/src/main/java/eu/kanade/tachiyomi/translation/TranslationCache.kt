@@ -124,11 +124,11 @@ class TranslationCache(
     }
 
     /** Deletes every chapter of [mangaId] (scans the chapter indexes; rare operation). */
-    fun deleteManga(mangaId: Long) = synchronized(lock) {
+    fun deleteManga(mangaId: Long, keep: Set<Long> = emptySet()) = synchronized(lock) {
         val r = root() ?: return@synchronized
         r.listFiles().orEmpty()
             .mapNotNull { it.name?.toLongOrNull() }
-            .filter { loadIndex(it).mangaId == mangaId }
+            .filter { it !in keep && loadIndex(it).mangaId == mangaId }
             .forEach { id ->
                 indexes.remove(id)
                 chapterDir(id, false)?.delete()

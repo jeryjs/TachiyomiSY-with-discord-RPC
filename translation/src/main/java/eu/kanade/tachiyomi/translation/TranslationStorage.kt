@@ -53,6 +53,13 @@ class TranslationStorage(
 
     fun isOriginalDeleted(chapterId: Long) = chapterId.toString() in originalDeletedPref.get()
 
+    val originalDeleteGuard = OriginalDeleteGuard { id, deleted ->
+        synchronized(lock) {
+            val k = id.toString()
+            originalDeletedPref.set(if (deleted) originalDeletedPref.get() + k else originalDeletedPref.get() - k)
+        }
+    }
+
     fun markTranslated(chapterId: Long, mangaId: Long, pages: Int, originalDeleted: Boolean) = synchronized(lock) {
         translatedPref.set(translatedPref.get() + chapterId.toString())
         chapterManga.set(chapterManga.get() + "$chapterId:$mangaId")
@@ -79,10 +86,16 @@ class TranslationStorage(
         forget(chapterIds.map(Long::toString).toSet())
     }
 
+    /** Every translation of [mangaId] except chapters whose original is being deleted right now. */
     fun deleteManga(mangaId: Long) {
-        cache.deleteManga(mangaId)
+        val keep = originalDeleteGuard.protectedIds()
+        cache.deleteManga(mangaId, keep)
         val suffix = ":$mangaId"
-        forget(chapterManga.get().filter { it.endsWith(suffix) }.map { it.substringBefore(':') }.toSet())
+        val keepIds = keep.mapTo(HashSet(), Long::toString)
+        forget(
+            chapterManga.get().filter { it.endsWith(suffix) }.map { it.substringBefore(':') }
+                .filterNot { it in keepIds }.toSet(),
+        )
     }
 
     private fun forget(ids: Set<String>) = synchronized(lock) {

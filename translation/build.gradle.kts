@@ -38,6 +38,7 @@ dependencies {
     implementation(libs.bundles.kotlinx.coroutines)
     implementation(libs.bundles.serialization)
     implementation(libs.bundles.okhttp)
+    implementation(libs.okhttp.sse)
     implementation(libs.androidx.work)
     implementation(libs.unifile)
 

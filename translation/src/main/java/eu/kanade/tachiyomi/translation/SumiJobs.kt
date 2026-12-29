@@ -31,6 +31,8 @@ data class SumiJobOptions(
     @SerialName("target_lang") val targetLang: String? = null,
     val format: String? = null,
     val quality: Int? = null,
+    /** Sent only when on (null is omitted), so the job id matches a default request. */
+    @SerialName("debug_boxes") val debugBoxes: Boolean? = null,
 )
 
 @Serializable

@@ -3,30 +3,38 @@ package eu.kanade.tachiyomi.ui.reader.translation
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.graphics.PointF
 import android.view.View
+import com.davemorrissey.labs.subscaleview.SubsamplingScaleImageView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import eu.kanade.tachiyomi.source.model.Page
+import eu.kanade.tachiyomi.translation.OverlayMapping
 import eu.kanade.tachiyomi.translation.PageKey
+import eu.kanade.tachiyomi.translation.PageTranslation
 import eu.kanade.tachiyomi.translation.ReaderTranslation
+import eu.kanade.tachiyomi.translation.StreamOverlay
 import eu.kanade.tachiyomi.translation.SumiPageException
 import eu.kanade.tachiyomi.translation.TranslationErrorDetails
+import eu.kanade.tachiyomi.translation.TranslationOverlayView
 import eu.kanade.tachiyomi.ui.reader.ReaderViewModel
 import eu.kanade.tachiyomi.ui.reader.model.InsertPage
 import eu.kanade.tachiyomi.ui.reader.model.ReaderPage
+import eu.kanade.tachiyomi.ui.reader.viewer.ReaderPageImageView
+import eu.kanade.tachiyomi.ui.reader.viewer.webtoon.WebtoonStripImageView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.withContext
 import logcat.LogPriority
 import okio.Buffer
-import tachiyomi.core.common.util.system.logcat
 import tachiyomi.core.common.util.system.ImageUtil
+import tachiyomi.core.common.util.system.logcat
 import java.io.InputStream
 
 /**
- * Sumi (P4): the only :app code of one-shot reader translation. Maps reader types to
- * :translation [PageKey]s; viewers call it from tiny `// Sumi -->` hooks. The WebGPU viewer
- * has no hook, so it always shows originals.
+ * Sumi (P4/P5): the only :app code of reader translation. Maps reader types to :translation
+ * [PageKey]s and views to overlay mappers; viewers call it from tiny `// Sumi -->` hooks. The
+ * WebGPU viewer has no hook, so it always shows originals.
  */
 object SumiReader {
 
@@ -58,40 +66,87 @@ object SumiReader {
         return combine(page.statusFlow, vm.readerTranslation.pageVersion(p.chapter.chapter.id, p.index)) { s, _ -> s }
     }
 
+    /** P5: the live overlay of one holder's [host]. Pager maps through SSIV, webtoon by width. */
+    fun overlay(host: ReaderPageImageView, vm: ReaderViewModel, webtoon: Boolean): StreamOverlay {
+        val pt = PointF()
+        val mapper = if (webtoon) {
+            TranslationOverlayView.Mapper { rect, w, h, out ->
+                val v = host.sumiPageView as? WebtoonStripImageView ?: return@Mapper false
+                OverlayMapping.webtoon(rect, w, h, v.width, v.height, v.left.toFloat(), v.top.toFloat(), out)
+            }
+        } else {
+            TranslationOverlayView.Mapper { rect, w, h, out ->
+                val v = host.sumiPageView as? SubsamplingScaleImageView ?: return@Mapper false
+                if (!v.isReady || v.sourceToViewCoord(0f, 0f, pt) == null) return@Mapper false
+                OverlayMapping.pager(
+                    rect, w, h, v.sWidth, v.sHeight,
+                    rotated = v.imageRotation.rotation.toInt() != 0,
+                    scale = v.scale,
+                    tx = pt.x + v.left,
+                    ty = pt.y + v.top,
+                    out = out,
+                )
+            }
+        }
+        val overlay = StreamOverlay(
+            host,
+            { host.sumiPageView },
+            mapper,
+            { failed -> showDetails(host.context, vm, failed) },
+            { vm.readerTranslation.prefs.markPosition.get() },
+        )
+        host.sumiStateChanged = overlay::invalidate
+        return overlay
+    }
+
     /**
-     * Stream to display: the cached/translated page, or [original]. Throws [SumiPageException]
-     * on a translation failure (holder shows its error layout). Animated pages stay original.
+     * Stream to display: the cached/translated page, or [original]. In stream mode (with an
+     * [overlay]) the original is shown at once and the overlay streams the translation on top.
+     * Throws [SumiPageException] on a one-shot failure (holder shows its error layout).
+     * Animated pages stay original.
      */
     suspend fun stream(
         vm: ReaderViewModel,
         page: ReaderPage,
         original: (() -> InputStream)?,
         onError: (Throwable) -> Unit,
+        overlay: StreamOverlay? = null,
     ): (() -> InputStream)? {
         original ?: return null
         return try {
-            resolve(vm, page, original)
+            resolve(vm, page, original, overlay)
         } catch (e: SumiPageException) {
             withContext(Dispatchers.Main) { onError(e) }
             null
         }
     }
 
-    private suspend fun resolve(vm: ReaderViewModel, page: ReaderPage, original: () -> InputStream): () -> InputStream {
+    private suspend fun resolve(
+        vm: ReaderViewModel,
+        page: ReaderPage,
+        original: () -> InputStream,
+        overlay: StreamOverlay?,
+    ): () -> InputStream {
         val rt = vm.readerTranslation
-        if (!rt.enabled) return original
-        val key = key(vm, page) ?: return original
+        if (!rt.enabled) return original.also { overlay?.stop() }
+        val key = key(vm, page) ?: return original.also { overlay?.stop() }
         val manga = vm.state.value.mergedManga?.get(key.mangaId) ?: vm.manga
         if (manga != null) rt.decideManga(manga, vm.state.value.source?.lang)
-        if (!rt.wantsTranslation(key)) return original
+        if (!rt.wantsTranslation(key)) return original.also { overlay?.stop() }
         val t0 = System.nanoTime()
         rt.cachedStream(key)?.let { open ->
+            overlay?.keep(key)
             log(key, "cache", t0)
             return open
         }
         val bytes = withContext(Dispatchers.IO) { original().use { it.readBytes() } }
-        if (ImageUtil.isAnimatedAndSupported(Buffer().write(bytes))) return original
+        if (ImageUtil.isAnimatedAndSupported(Buffer().write(bytes))) return original.also { overlay?.stop() }
         prefetch(vm, source(page))
+        if (overlay != null && rt.prefs.stream.get()) {
+            overlay.start(key, rt.prefs.debugBoxes.get(), { rt.translator.stream(key) { bytes } }) { rt.refresh(key) }
+            return { bytes.inputStream() }
+        }
+        overlay?.stop()
         return when (val d = rt.display(key) { bytes }) {
             ReaderTranslation.Display.Original -> original
             is ReaderTranslation.Display.Translated -> {
@@ -104,7 +159,7 @@ object SumiReader {
 
     private fun log(key: PageKey, how: String, t0: Long) {
         logcat(LogPriority.INFO, tag = "SumiReader") {
-            "page ch=${key.chapterId} p=${key.pageIndex} via=$how ms=${(System.nanoTime() - t0) / 1_000_000}"
+            "page ch=" + key.chapterId + " p=" + key.pageIndex + " via=" + how + " ms=" + (System.nanoTime() - t0) / 1_000_000
         }
     }
 
@@ -139,18 +194,23 @@ object SumiReader {
             return
         }
         view.setOnLongClickListener {
-            val sourceName = vm.state.value.source?.name ?: "-"
-            val text = TranslationErrorDetails.format(failed, sourceName, vm.readerTranslation.serverVersion())
-            MaterialAlertDialogBuilder(view.context)
-                .setTitle("Translation failed")
-                .setMessage(text)
-                .setPositiveButton(android.R.string.ok, null)
-                .setNeutralButton(android.R.string.copy) { _, _ ->
-                    val cm = view.context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                    cm.setPrimaryClip(ClipData.newPlainText("Sumi error", text))
-                }
-                .show()
+            showDetails(view.context, vm, failed)
             true
         }
+    }
+
+    /** D12 details dialog (error layout long-press and the stream mark long-press). */
+    fun showDetails(context: Context, vm: ReaderViewModel, failed: PageTranslation.Failed) {
+        val sourceName = vm.state.value.source?.name ?: "-"
+        val text = TranslationErrorDetails.format(failed, sourceName, vm.readerTranslation.serverVersion())
+        MaterialAlertDialogBuilder(context)
+            .setTitle("Translation failed")
+            .setMessage(text)
+            .setPositiveButton(android.R.string.ok, null)
+            .setNeutralButton(android.R.string.copy) { _, _ ->
+                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                cm.setPrimaryClip(ClipData.newPlainText("Sumi error", text))
+            }
+            .show()
     }
 }

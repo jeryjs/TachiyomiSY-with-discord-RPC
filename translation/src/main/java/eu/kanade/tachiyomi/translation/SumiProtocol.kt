@@ -26,6 +26,8 @@ data class SumiInfo(
     val models: Map<String, List<String>> = emptyMap(),
     @SerialName("max_upload_bytes")
     val maxUploadBytes: Long = 0,
+    @SerialName("max_inline_bytes")
+    val maxInlineBytes: Long = 0,
 )
 
 @Serializable

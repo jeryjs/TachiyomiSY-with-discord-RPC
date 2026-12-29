@@ -45,6 +45,15 @@ class TranslationPreferences(
     /** Reader stream mode (D6). */
     val stream: Preference<Boolean> = preferenceStore.getBoolean("pref_translation_stream", true)
 
+    /** Outline detected bubbles: live overlay and final page (server option `debug_boxes`). */
+    val debugBoxes: Preference<Boolean> = preferenceStore.getBoolean("pref_translation_debug_boxes", false)
+
+    /** Where the per-page progress ring and its error icon sit (one spot for both). */
+    val markPosition: Preference<MarkPosition> = preferenceStore.getEnum(
+        "pref_translation_mark_position",
+        MarkPosition.BOTTOM_CENTER,
+    )
+
     /** Translate after download. */
     val autoTranslate: Preference<Boolean> =
         preferenceStore.getBoolean("pref_translation_auto_translate", false)
@@ -84,6 +93,15 @@ class TranslationPreferences(
         WEBP(SYMR.strings.sumi_compression_webp),
         JPEG(SYMR.strings.sumi_compression_jpeg),
         AUTO(SYMR.strings.sumi_compression_auto),
+    }
+
+    enum class MarkPosition(val titleRes: StringResource) {
+        TOP_LEFT(SYMR.strings.sumi_mark_top_left),
+        TOP_CENTER(SYMR.strings.sumi_mark_top_center),
+        TOP_RIGHT(SYMR.strings.sumi_mark_top_right),
+        BOTTOM_LEFT(SYMR.strings.sumi_mark_bottom_left),
+        BOTTOM_CENTER(SYMR.strings.sumi_mark_bottom_center),
+        BOTTOM_RIGHT(SYMR.strings.sumi_mark_bottom_right),
     }
 
     companion object {

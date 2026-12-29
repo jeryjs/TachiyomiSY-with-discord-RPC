@@ -66,6 +66,7 @@ class PagerPageHolder(
 
     // Sumi -->
     private val swap = ImageSwap(this)
+    private val sumi = SumiReader.overlay(this, viewer.activity.viewModel, webtoon = false)
     // Sumi <--
 
     /**
@@ -184,7 +185,7 @@ class PagerPageHolder(
         // SY <--
 
         // Sumi -->
-        val streamFn = SumiReader.stream(viewer.activity.viewModel, page, page.stream, ::setError) ?: return
+        val streamFn = SumiReader.stream(viewer.activity.viewModel, page, page.stream, ::setError, sumi.takeIf { extraPage == null }) ?: return
         val streamFn2 = extraPage?.let { SumiReader.stream(viewer.activity.viewModel, it, it.stream, ::setError) ?: return }
         // Sumi <--
         // SY -->
@@ -441,7 +442,7 @@ class PagerPageHolder(
 
     override fun onImageLoaded() {
         super.onImageLoaded()
-        /* Sumi --> */ swap.reveal() /* Sumi <-- */
+        /* Sumi --> */ sumi.onImageShown(); swap.reveal() /* Sumi <-- */
         progressIndicator?.hide()
     }
 

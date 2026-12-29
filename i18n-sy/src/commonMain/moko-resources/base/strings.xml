@@ -714,6 +714,15 @@ When this option is disabled, the gestures still work the same way, but those in
     <string name="sumi_reader">Reader</string>
     <string name="sumi_stream">Stream in reader</string>
     <string name="sumi_stream_summary">Show boxes, erased text and translations live as each bubble finishes.</string>
+    <string name="sumi_debug_boxes">Show boxes</string>
+    <string name="sumi_debug_boxes_summary">Outline detected bubbles while streaming and on translated pages (debug).</string>
+    <string name="sumi_mark_position">Progress ring position</string>
+    <string name="sumi_mark_top_left">Top left</string>
+    <string name="sumi_mark_top_center">Top center</string>
+    <string name="sumi_mark_top_right">Top right</string>
+    <string name="sumi_mark_bottom_left">Bottom left</string>
+    <string name="sumi_mark_bottom_center">Bottom center</string>
+    <string name="sumi_mark_bottom_right">Bottom right</string>
     <string name="sumi_auto_translate">Translate after download</string>
     <string name="sumi_auto_translate_summary">Translate downloaded chapters in the background.</string>
     <string name="sumi_context_depth">Context depth</string>

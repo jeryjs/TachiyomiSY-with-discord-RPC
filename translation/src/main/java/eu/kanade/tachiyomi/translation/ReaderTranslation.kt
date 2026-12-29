@@ -146,6 +146,9 @@ class ReaderTranslation(
         scope.launch { translator.translate(key, visibleNow = false, bytes = original) }
     }
 
+    /** P5: a streamed page finished (result cached): re-render it, which swaps in the final image. */
+    fun refresh(key: PageKey) = bump(key.chapterId, key.pageIndex)
+
     fun serverVersion(): String? = SumiInfoCache.decode(prefs.infoCache.get())?.server
 
     private fun blacklistSource(sourceId: Long) {

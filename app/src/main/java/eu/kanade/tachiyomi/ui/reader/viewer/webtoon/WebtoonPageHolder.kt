@@ -77,6 +77,7 @@ class WebtoonPageHolder(
 
     // Sumi -->
     private val swap = ImageSwap(frame)
+    private val sumi = SumiReader.overlay(frame, viewer.activity.viewModel, webtoon = true)
     // Sumi <--
 
     /**
@@ -121,7 +122,7 @@ class WebtoonPageHolder(
         loadJob = null
 
         removeErrorLayout()
-        /* Sumi --> */ swap.reset() /* Sumi <-- */
+        /* Sumi --> */ swap.reset(); sumi.stop() /* Sumi <-- */
         frame.recycle()
         progressIndicator.setProgress(0)
         progressContainer.isVisible = true
@@ -192,7 +193,7 @@ class WebtoonPageHolder(
         progressIndicator.setProgress(0)
 
         // Sumi -->
-        val streamFn = page?.let { SumiReader.stream(viewer.activity.viewModel, it, it.stream, ::setError) } ?: return
+        val streamFn = page?.let { SumiReader.stream(viewer.activity.viewModel, it, it.stream, ::setError, sumi) } ?: return
         // Sumi <--
 
         try {
@@ -267,7 +268,7 @@ class WebtoonPageHolder(
      * Called when the image is decoded and going to be displayed.
      */
     private fun onImageDecoded() {
-        /* Sumi --> */ swap.reveal() /* Sumi <-- */
+        /* Sumi --> */ sumi.onImageShown(); swap.reveal() /* Sumi <-- */
         progressContainer.isVisible = false
         removeErrorLayout()
     }

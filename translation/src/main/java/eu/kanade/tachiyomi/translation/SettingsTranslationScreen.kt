@@ -263,6 +263,20 @@ object SettingsTranslationScreen : Screen {
                 }
                 item {
                     SwitchPreferenceRow(
+                        preference = preferences.debugBoxes,
+                        title = stringResource(SYMR.strings.sumi_debug_boxes),
+                        subtitle = stringResource(SYMR.strings.sumi_debug_boxes_summary),
+                    )
+                }
+                item {
+                    ListPreferenceRow(
+                        preference = preferences.markPosition,
+                        title = stringResource(SYMR.strings.sumi_mark_position),
+                        entries = TranslationPreferences.MarkPosition.entries.map { it to stringResource(it.titleRes) },
+                    )
+                }
+                item {
+                    SwitchPreferenceRow(
                         preference = preferences.autoTranslate,
                         title = stringResource(SYMR.strings.sumi_auto_translate),
                         subtitle = stringResource(SYMR.strings.sumi_auto_translate_summary),

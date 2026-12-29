@@ -29,6 +29,7 @@ class TranslationCache(
     @Serializable
     data class Index(
         val online: Boolean = false,
+        val mangaId: Long = -1,
         val lastUsed: Long = 0,
         val entries: Map<Int, Entry> = emptyMap(),
     )
@@ -80,7 +81,7 @@ class TranslationCache(
         f
     }
 
-    fun put(chapterId: Long, online: Boolean, entry: Entry, bytes: ByteArray) {
+    fun put(chapterId: Long, mangaId: Long, online: Boolean, entry: Entry, bytes: ByteArray) {
         synchronized(lock) {
             val dir = chapterDir(chapterId, true) ?: return
             val idx = loadIndex(chapterId)
@@ -95,6 +96,7 @@ class TranslationCache(
                 chapterId,
                 idx.copy(
                     online = if (idx.entries.isEmpty()) online else idx.online && online,
+                    mangaId = mangaId,
                     lastUsed = now(),
                     entries = idx.entries + (entry.page to entry.copy(size = bytes.size.toLong())),
                 ),
@@ -112,6 +114,18 @@ class TranslationCache(
             indexes.remove(id)
             chapterDir(id, false)?.delete()
         }
+    }
+
+    /** Deletes every chapter of [mangaId] (scans the chapter indexes; rare operation). */
+    fun deleteManga(mangaId: Long) = synchronized(lock) {
+        val r = root() ?: return@synchronized
+        r.listFiles().orEmpty()
+            .mapNotNull { it.name?.toLongOrNull() }
+            .filter { loadIndex(it).mangaId == mangaId }
+            .forEach { id ->
+                indexes.remove(id)
+                chapterDir(id, false)?.delete()
+            }
     }
 
     private fun touch(chapterId: Long) {

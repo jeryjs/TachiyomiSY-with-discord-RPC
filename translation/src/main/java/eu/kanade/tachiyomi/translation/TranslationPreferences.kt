@@ -53,6 +53,10 @@ class TranslationPreferences(
     val autoTranslateSources: Preference<Set<String>> =
         preferenceStore.getStringSet("pref_translation_auto_translate_sources", emptySet())
 
+    /** D8: source ids whose images the server must not fetch (deterministic fetch failures). */
+    val serverFetchBlacklist: Preference<Set<String>> =
+        preferenceStore.getStringSet("pref_translation_fetch_blacklist", emptySet())
+
     fun autoTranslateSettings() = AutoTranslateSettings(
         enabled = enabled.get(),
         autoTranslate = autoTranslate.get(),

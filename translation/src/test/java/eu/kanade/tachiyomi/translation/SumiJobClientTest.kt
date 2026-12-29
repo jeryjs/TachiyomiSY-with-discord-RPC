@@ -42,11 +42,13 @@ class SumiJobClientTest {
     fun `original is sent unless the re-encode is smaller`() {
         val orig = ByteArray(100) { 1 }
         val bigger = UploadRule.choose(orig, "webp", 95) { _, _, _ -> ByteArray(150) }
-        assertFalse(bigger.reencoded); assertArrayEquals(orig, bigger.bytes)
+        assertFalse(bigger.reencoded)
+        assertArrayEquals(orig, bigger.bytes)
         val equal = UploadRule.choose(orig, "webp", 95) { _, _, _ -> ByteArray(100) }
         assertFalse(equal.reencoded)
         val smaller = UploadRule.choose(orig, "webp", 95) { _, _, _ -> ByteArray(40) }
-        assertTrue(smaller.reencoded); assertEquals(40, smaller.bytes.size)
+        assertTrue(smaller.reencoded)
+        assertEquals(40, smaller.bytes.size)
         val undecodable = UploadRule.choose(orig, "webp", 95) { _, _, _ -> null }
         assertFalse(undecodable.reencoded)
         val throwing = UploadRule.choose(orig, "webp", 95) { _, _, _ -> error("boom") }
@@ -56,7 +58,10 @@ class SumiJobClientTest {
     @Test
     fun `encoder receives the shared format and quality`() {
         var seen = ""
-        UploadRule.choose(ByteArray(10), "jpeg", 90) { _, f, q -> seen = "$f/$q"; null }
+        UploadRule.choose(ByteArray(10), "jpeg", 90) { _, f, q ->
+            seen = "$f/$q"
+            null
+        }
         assertEquals("jpeg/90", seen)
     }
 
@@ -72,10 +77,12 @@ class SumiJobClientTest {
     @Test
     fun `error table mapping`() {
         val forbidden = SumiErrorMapper.fromError(SumiError("fetch_forbidden", "no", "fetch", false, "r"))
-        assertTrue(forbidden.blacklistsSource); assertFalse(forbidden.retryable)
+        assertTrue(forbidden.blacklistsSource)
+        assertFalse(forbidden.retryable)
         assertTrue(SumiErrorMapper.fromError(SumiError("fetch_bad_image")).blacklistsSource)
         val timeout = SumiErrorMapper.fromError(SumiError("fetch_timeout"))
-        assertFalse(timeout.blacklistsSource); assertTrue(timeout.retryable)
+        assertFalse(timeout.blacklistsSource)
+        assertTrue(timeout.retryable)
         assertTrue(SumiErrorMapper.fromError(SumiError("cancelled")).retryable)
         assertEquals("busy", SumiErrorMapper.fromHttp(503, null, "x", 2).code)
         assertEquals(2L, SumiErrorMapper.fromHttp(503, null, "x", 2).retryAfterSeconds)
@@ -138,8 +145,13 @@ class SumiJobClientTest {
 
     @Test
     fun `post body carries position and priority and auth`() = runBlocking {
-        var body = ""; var auth: String? = null
-        val f = Fake { r, b -> body = b; auth = r.header("Authorization"); 201 to """{"id":"j","state":"queued"}""" }
+        var body = ""
+        var auth: String? = null
+        val f = Fake { r, b ->
+            body = b
+            auth = r.header("Authorization")
+            201 to """{"id":"j","state":"queued"}"""
+        }
         val pos = SumiPositionKeys.position(1, "m", "c", 2.0, 4)
         f.client().createJob(req.copy(context = SumiJobContext(position = pos), priority = "stream"))
         assertEquals("Bearer tok", auth)

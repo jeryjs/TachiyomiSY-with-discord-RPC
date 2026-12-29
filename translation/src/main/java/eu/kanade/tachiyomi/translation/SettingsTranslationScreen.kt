@@ -308,6 +308,14 @@ object SettingsTranslationScreen : Screen {
                 item { InfoNote(stringResource(SYMR.strings.sumi_auto_translate_sources_summary)) }
                 item {
                     ListPreferenceRow(
+                        preference = preferences.afterTranslating,
+                        title = stringResource(SYMR.strings.sumi_after_translating),
+                        entries = TranslationPreferences.AfterTranslating.entries.map { it to stringResource(it.titleRes) },
+                    )
+                }
+                item { InfoNote(stringResource(SYMR.strings.sumi_after_translating_summary)) }
+                item {
+                    ListPreferenceRow(
                         preference = preferences.contextDepth,
                         title = stringResource(SYMR.strings.sumi_context_depth),
                         entries = contextDepthEntries(

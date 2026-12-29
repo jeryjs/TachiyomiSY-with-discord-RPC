@@ -105,6 +105,13 @@ class TranslationCache(
         }
     }
 
+    /** Stored pages of a chapter in page order (reader for chapters whose original was deleted). */
+    fun pages(chapterId: Long): List<UniFile> = synchronized(lock) {
+        val dir = chapterDir(chapterId, false) ?: return emptyList()
+        loadIndex(chapterId).entries.values.sortedBy { it.page }
+            .mapNotNull { dir.findFile(fileName(it.page, it.ext)) }
+    }
+
     fun hasChapter(chapterId: Long): Boolean = loadIndex(chapterId).entries.isNotEmpty()
 
     fun deleteChapter(chapterId: Long) = deleteChapters(listOf(chapterId))

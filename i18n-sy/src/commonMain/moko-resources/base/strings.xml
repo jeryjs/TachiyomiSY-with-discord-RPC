@@ -747,4 +747,17 @@ When this option is disabled, the gestures still work the same way, but those in
     <string name="sumi_show_original_page">Show original page</string>
     <string name="sumi_show_translated_page">Show translated page</string>
     <string name="sumi_translation_failed">Translation failed</string>
+    <string name="sumi_after_translating">After translating</string>
+    <string name="sumi_keep_original">Keep original</string>
+    <string name="sumi_delete_original">Delete original</string>
+    <string name="sumi_after_translating_summary">Delete original frees the downloaded pages once every page of a chapter translated successfully; translations are kept. Without the original, "Show original" no longer works and re-translating needs a new download.</string>
+    <string name="sumi_translations_tab">Translations</string>
+    <string name="sumi_no_translations">No chapters waiting for translation</string>
+    <string name="sumi_translate">Translate</string>
+    <string name="sumi_delete_translation">Delete translation</string>
+    <string name="sumi_translated">Translated</string>
+    <string name="sumi_translating">Translating</string>
+    <string name="sumi_translation_queued">Waiting to translate</string>
+    <string name="sumi_translation_failed_pages">%1$d pages failed. Tap to retry, long-press for details</string>
+    <string name="sumi_error_details">Details</string>
 </resources>

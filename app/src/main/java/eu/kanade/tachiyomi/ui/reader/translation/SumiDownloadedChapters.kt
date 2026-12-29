@@ -1,0 +1,86 @@
+package eu.kanade.tachiyomi.ui.reader.translation
+
+import android.content.Context
+import com.hippo.unifile.UniFile
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
+import eu.kanade.tachiyomi.data.download.DownloadCache
+import eu.kanade.tachiyomi.data.download.DownloadProvider
+import eu.kanade.tachiyomi.translation.DownloadedChapters
+import eu.kanade.tachiyomi.util.lang.compareToCaseInsensitiveNaturalOrder
+import eu.kanade.tachiyomi.util.storage.CbzCrypto
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import mihon.core.archive.archiveReader
+import tachiyomi.core.common.util.system.ImageUtil
+import tachiyomi.domain.chapter.interactor.GetChapter
+import tachiyomi.domain.manga.interactor.GetManga
+import tachiyomi.domain.source.service.SourceManager
+import java.io.ByteArrayInputStream
+
+/**
+ * Sumi (P6): downloaded chapters for the background translation queue. Page order matches the reader
+ * (DownloadManager.buildPageList for folders, ArchivePageLoader for CBZ), so page indexes line up with
+ * the translations the reader looks up.
+ */
+@Inject
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
+class SumiDownloadedChapters(
+    private val context: Context,
+    private val provider: DownloadProvider,
+    private val cache: DownloadCache,
+    private val sourceManager: SourceManager,
+    private val getManga: GetManga,
+    private val getChapter: GetChapter,
+    private val cbzCrypto: CbzCrypto,
+) : DownloadedChapters {
+
+    private suspend fun find(mangaId: Long, chapterId: Long): Triple<tachiyomi.domain.manga.model.Manga, tachiyomi.domain.chapter.model.Chapter, UniFile>? {
+        val chapter = getChapter.await(chapterId) ?: return null
+        val manga = getManga.await(mangaId) ?: return null
+        val source = sourceManager.get(manga.source) ?: return null
+        val dir = provider.findChapterDir(chapter.name, chapter.scanlator, chapter.url, manga.ogTitle, source) ?: return null
+        return Triple(manga, chapter, dir)
+    }
+
+    override suspend fun open(mangaId: Long, chapterId: Long): DownloadedChapters.Opened? = withContext(Dispatchers.IO) {
+        val (manga, chapter, dir) = find(mangaId, chapterId) ?: return@withContext null
+        val lang = sourceManager.get(manga.source)?.lang
+        if (dir.isFile) {
+            val reader = dir.archiveReader(context, cbzCrypto::getDecryptedPasswordCbz)
+            val lock = Any()
+            val names = reader.useEntries { entries ->
+                entries
+                    .filter { it.isFile && ImageUtil.isImage(it.name) { reader.getInputStream(it.name)!! } }
+                    .sortedWith { a, b -> a.name.compareToCaseInsensitiveNaturalOrder(b.name) }
+                    .map { it.name }
+                    .toList()
+            }
+            DownloadedChapters.Opened(
+                manga,
+                chapter,
+                lang,
+                names.map { name ->
+                    { ByteArrayInputStream(synchronized(lock) { reader.getInputStream(name)!!.use { it.readBytes() } }) }
+                },
+                close = reader::close,
+            )
+        } else {
+            val files = dir.listFiles().orEmpty()
+                .filter { it.isFile && ImageUtil.isImage(it.name) { it.openInputStream() } }
+                .sortedBy { it.name }
+            DownloadedChapters.Opened(manga, chapter, lang, files.map { f -> { f.openInputStream() } })
+        }
+    }
+
+    /** Only the source pages: never DownloadManager.deleteChapters, whose hook would delete the translation too. */
+    override suspend fun deleteOriginal(mangaId: Long, chapterId: Long): Boolean = withContext(Dispatchers.IO) {
+        val (manga, chapter, dir) = find(mangaId, chapterId) ?: return@withContext false
+        if (!dir.delete()) return@withContext false
+        cache.removeChapters(listOf(chapter), manga)
+        true
+    }
+}

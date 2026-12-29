@@ -98,6 +98,9 @@ class Downloader(
     private val sourcePreferences: SourcePreferences,
     private val cbzCrypto: CbzCrypto,
     // SY <--
+    // Sumi -->
+    private val backgroundTranslation: eu.kanade.tachiyomi.translation.BackgroundTranslation,
+    // Sumi <--
 ) {
     /**
      * Queue where active downloads are kept.
@@ -332,6 +335,9 @@ class Downloader(
             // Remove successful download from queue
             if (download.status == Download.State.DOWNLOADED) {
                 removeFromQueue(download)
+                // Sumi --> queue background translation (D22 revised policy)
+                backgroundTranslation.onDownloaded(download.manga, download.chapter, download.source.lang)
+                // Sumi <--
             }
             stopIfFinished(owner)
         } catch (e: Throwable) {

@@ -92,7 +92,7 @@ import tachiyomi.domain.track.interactor.UpsertTrack
     bindingContainers = [AppBindings::class, SYBindings::class],
     // SY <--
 )
-interface AppGraph : ViewModelGraph {
+interface AppGraph : ViewModelGraph /* Sumi --> */, eu.kanade.tachiyomi.translation.TranslationGraph /* Sumi <-- */ {
     fun inject(app: App)
     fun inject(mainActivity: MainActivity)
     fun inject(readerActivity: ReaderActivity)

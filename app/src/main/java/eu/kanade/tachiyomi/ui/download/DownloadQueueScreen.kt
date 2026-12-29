@@ -59,6 +59,9 @@ object DownloadQueueScreen : Screen() {
             derivedStateOf { downloadList.sumOf { it.downloads.size } }
         }
 
+        // Sumi --> P6 Translations tab (hidden when the master switch is off)
+        val sumiTab = eu.kanade.tachiyomi.translation.rememberTranslationQueueTab()
+        // Sumi <--
         val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior(rememberTopAppBarState())
         var fabExpanded by remember { mutableStateOf(true) }
         val nestedScrollConnection = remember {
@@ -85,6 +88,7 @@ object DownloadQueueScreen : Screen() {
 
         Scaffold(
             topBar = {
+                androidx.compose.foundation.layout.Column { // Sumi
                 AppBar(
                     titleContent = {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -108,7 +112,8 @@ object DownloadQueueScreen : Screen() {
                     },
                     navigateUp = navigator::pop,
                     actions = {
-                        if (downloadList.isNotEmpty()) {
+                        sumiTab.Actions() // Sumi
+                        if (downloadList.isNotEmpty() /* Sumi --> */ && !sumiTab.selected /* Sumi <-- */) {
                             var sortExpanded by remember { mutableStateOf(false) }
                             val onDismissRequest = { sortExpanded = false }
                             DropdownMenu(
@@ -184,8 +189,18 @@ object DownloadQueueScreen : Screen() {
                     },
                     scrollBehavior = scrollBehavior,
                 )
+                // Sumi -->
+                sumiTab.Tabs()
+                }
+                // Sumi <--
             },
             floatingActionButton = {
+                // Sumi -->
+                if (sumiTab.selected) {
+                    sumiTab.Fab()
+                    return@Scaffold
+                }
+                // Sumi <--
                 val isRunning by viewModel.isDownloaderRunning.collectAsStateWithLifecycle()
                 SmallExtendedFloatingActionButton(
                     text = {
@@ -219,6 +234,12 @@ object DownloadQueueScreen : Screen() {
                 )
             },
         ) { contentPadding ->
+            // Sumi -->
+            if (sumiTab.selected) {
+                sumiTab.Content(contentPadding)
+                return@Scaffold
+            }
+            // Sumi <--
             if (downloadList.isEmpty()) {
                 EmptyScreen(
                     stringRes = MR.strings.information_no_downloads,

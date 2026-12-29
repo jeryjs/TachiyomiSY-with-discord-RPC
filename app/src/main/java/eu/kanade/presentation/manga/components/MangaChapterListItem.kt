@@ -59,6 +59,9 @@ fun MangaChapterListItem(
     onDownloadClick: ((ChapterDownloadAction) -> Unit)?,
     onChapterSwipe: (ChapterSwipeAction) -> Unit,
     modifier: Modifier = Modifier,
+    // Sumi -->
+    chapterId: Long = -1L,
+    // Sumi <--
 ) {
     val start = getSwipeAction(
         action = chapterSwipeStartAction,
@@ -181,13 +184,28 @@ fun MangaChapterListItem(
                 }
             }
 
+            // Sumi --> D11 revised: translated state + Translate / Delete translation
+            eu.kanade.tachiyomi.translation.SumiChapterButton(
+                chapterId = chapterId,
+                enabled = downloadIndicatorEnabled,
+                isDownloaded = { downloadStateProvider() == Download.State.DOWNLOADED },
+                isDownloading = { downloadStateProvider().let { it == Download.State.QUEUE || it == Download.State.DOWNLOADING } },
+                onStartDownload = { onDownloadClick?.invoke(ChapterDownloadAction.START) },
+                onDeleteChapter = { onDownloadClick?.invoke(ChapterDownloadAction.DELETE) },
+                modifier = Modifier.padding(start = 4.dp),
+            ) { sumiModifier, sumiMenu ->
+            // Sumi <--
             ChapterDownloadIndicator(
                 enabled = downloadIndicatorEnabled,
-                modifier = Modifier.padding(start = 4.dp),
+                modifier = /* Sumi --> */ sumiModifier /* Sumi <-- */,
                 downloadStateProvider = downloadStateProvider,
                 downloadProgressProvider = downloadProgressProvider,
                 onClick = { onDownloadClick?.invoke(it) },
+                extraMenuItems = sumiMenu, // Sumi
             )
+            // Sumi -->
+            }
+            // Sumi <--
         }
     }
 }

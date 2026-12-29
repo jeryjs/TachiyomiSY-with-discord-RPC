@@ -1040,6 +1040,7 @@ private fun LazyListScope.sharedChapterItems(
                     downloadIndicatorEnabled =
                     !isAnyChapterSelected && /* SY --> */!(mergedData?.manga?.get(item.chapter.mangaId) ?: manga).isLocal()/* SY <-- */,
                     downloadStateProvider = { item.downloadState },
+                    chapterId = item.chapter.id, // Sumi
                     downloadProgressProvider = { downloadProgressProvider(item.id) },
                     chapterSwipeStartAction = chapterSwipeStartAction,
                     chapterSwipeEndAction = chapterSwipeEndAction,

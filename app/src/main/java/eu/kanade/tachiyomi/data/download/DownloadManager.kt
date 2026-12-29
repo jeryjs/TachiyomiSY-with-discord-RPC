@@ -53,7 +53,7 @@ class DownloadManager(
     private val downloader: Downloader,
     private val pendingDeleter: DownloadPendingDeleter,
     // Sumi -->
-    private val translationStorage: eu.kanade.tachiyomi.translation.TranslationStorage,
+    private val backgroundTranslation: eu.kanade.tachiyomi.translation.BackgroundTranslation,
     // Sumi <--
 ) {
 
@@ -320,7 +320,7 @@ class DownloadManager(
                 .forEach { it.delete() }
             cache.removeChapters(filteredChapters, manga)
             // Sumi -->
-            translationStorage.deleteChapters(filteredChapters.map { it.id })
+            backgroundTranslation.onChaptersDeleted(filteredChapters.map { it.id })
             // Sumi <--
 
             // Delete manga directory if empty
@@ -345,7 +345,7 @@ class DownloadManager(
             provider.findMangaDir(/* SY --> */ manga.ogTitle /* SY <-- */, source)?.delete()
             cache.removeManga(manga)
             // Sumi -->
-            translationStorage.deleteManga(manga.id)
+            backgroundTranslation.onMangaDeleted(manga.id)
             // Sumi <--
 
             // Delete source directory if empty
@@ -390,7 +390,7 @@ class DownloadManager(
                 mangaFolder.delete()
                 cache.removeManga(manga)
                 // Sumi -->
-                translationStorage.deleteManga(manga.id)
+                backgroundTranslation.onMangaDeleted(manga.id)
                 // Sumi <--
                 return cleaned
             }
@@ -408,7 +408,7 @@ class DownloadManager(
             cleaned += readChapterDirs.second.size
             cache.removeChapters(readChapters, manga)
             // Sumi -->
-            translationStorage.deleteChapters(readChapters.map { it.id })
+            backgroundTranslation.onChaptersDeleted(readChapters.map { it.id })
             // Sumi <--
         }
 

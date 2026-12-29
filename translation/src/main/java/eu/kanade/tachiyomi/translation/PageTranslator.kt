@@ -149,6 +149,15 @@ class PageTranslator(
         return j.out.await()
     }
 
+    /** P6 pause/cancel: pages of [chapterId] not yet sent are dropped (a page the reader asked for stays). */
+    fun dropBackground(chapterId: Long) {
+        for ((k, j) in inflight) {
+            if (k.first != chapterId || j.visible || !j.claimed.compareAndSet(false, true)) continue
+            inflight.remove(k, j)
+            j.out.complete(PageTranslation.Failed(SumiFailure("cancelled", "Cancelled"), j.key, System.currentTimeMillis()))
+        }
+    }
+
     /** The user is now looking at this page: move a still-queued prefetch to the front. */
     fun promote(chapterId: Long, pageIndex: Int) {
         inflight[chapterId to pageIndex]?.let(::promote)

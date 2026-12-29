@@ -27,7 +27,7 @@ import java.util.concurrent.ConcurrentHashMap
 @SingleIn(AppScope::class)
 class ReaderTranslation(
     val prefs: TranslationPreferences,
-    storage: TranslationStorage,
+    private val storage: TranslationStorage,
     private val policy: AutoTranslatePolicy,
 ) {
     sealed interface Display {
@@ -132,7 +132,9 @@ class ReaderTranslation(
         return had
     }
 
-    fun wantsTranslation(key: PageKey): Boolean = isPageTranslated(key.chapterId, key.mangaId, key.pageIndex)
+    /** A chapter whose original was deleted (D10) already shows its translated pages. */
+    fun wantsTranslation(key: PageKey): Boolean =
+        isPageTranslated(key.chapterId, key.mangaId, key.pageIndex) && !storage.isOriginalDeleted(key.chapterId)
 
     /** Local cache hit (no network), or null. */
     fun cachedStream(key: PageKey): (() -> InputStream)? = if (wantsTranslation(key)) translator.cached(key) else null

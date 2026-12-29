@@ -34,12 +34,15 @@ dependencies {
     implementation(projects.i18nSy)
     implementation(projects.presentationCore)
     implementation(projects.icons.materialSymbols)
+    implementation(projects.iconsSy.materialSymbols)
+    implementation(projects.core.metro)
 
     implementation(libs.bundles.kotlinx.coroutines)
     implementation(libs.bundles.serialization)
     implementation(libs.bundles.okhttp)
     implementation(libs.okhttp.sse)
     implementation(libs.androidx.work)
+    implementation(libs.bundles.androidx.lifecycle)
     implementation(libs.unifile)
 
     implementation(libs.metro.runtime)
@@ -50,6 +53,7 @@ dependencies {
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.uiUtil)
     implementation(libs.voyager.navigator)
+    implementation(libs.reorderable)
 
     testImplementation(libs.bundles.test)
     testRuntimeOnly(libs.junit.platform.launcher)

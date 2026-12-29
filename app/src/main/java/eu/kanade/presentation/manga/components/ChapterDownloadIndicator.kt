@@ -55,6 +55,9 @@ fun ChapterDownloadIndicator(
     downloadProgressProvider: () -> Int,
     onClick: (ChapterDownloadAction) -> Unit,
     modifier: Modifier = Modifier,
+    // Sumi --> extra menu rows (Translate / Delete translation)
+    extraMenuItems: (@Composable (close: () -> Unit) -> Unit)? = null,
+    // Sumi <--
 ) {
     when (val downloadState = downloadStateProvider()) {
         Download.State.NOT_DOWNLOADED -> NotDownloadedIndicator(
@@ -68,14 +71,17 @@ fun ChapterDownloadIndicator(
             downloadState = downloadState,
             downloadProgressProvider = downloadProgressProvider,
             onClick = onClick,
+            extraMenuItems = extraMenuItems, // Sumi
         )
         Download.State.DOWNLOADED -> DownloadedIndicator(
             enabled = enabled,
+            extraMenuItems = extraMenuItems, // Sumi
             modifier = modifier,
             onClick = onClick,
         )
         Download.State.ERROR -> ErrorIndicator(
             enabled = enabled,
+            extraMenuItems = extraMenuItems, // Sumi
             modifier = modifier,
             onClick = onClick,
         )
@@ -116,6 +122,7 @@ private fun DownloadingIndicator(
     downloadProgressProvider: () -> Int,
     onClick: (ChapterDownloadAction) -> Unit,
     modifier: Modifier = Modifier,
+    extraMenuItems: (@Composable (close: () -> Unit) -> Unit)? = null, // Sumi
 ) {
     var isMenuExpanded by remember { mutableStateOf(false) }
     Box(
@@ -178,6 +185,7 @@ private fun DownloadingIndicator(
                     isMenuExpanded = false
                 },
             )
+            extraMenuItems?.invoke { isMenuExpanded = false } // Sumi
         }
         Icon(
             imageVector = CustomMaterialSymbols.Rounded.DownloadArrow,
@@ -191,6 +199,7 @@ private fun DownloadingIndicator(
 @Composable
 private fun DownloadedIndicator(
     enabled: Boolean,
+    extraMenuItems: (@Composable (close: () -> Unit) -> Unit)? = null, // Sumi
     modifier: Modifier = Modifier,
     onClick: (ChapterDownloadAction) -> Unit,
 ) {
@@ -220,6 +229,7 @@ private fun DownloadedIndicator(
                     isMenuExpanded = false
                 },
             )
+            extraMenuItems?.invoke { isMenuExpanded = false } // Sumi
         }
     }
 }
@@ -227,6 +237,7 @@ private fun DownloadedIndicator(
 @Composable
 private fun ErrorIndicator(
     enabled: Boolean,
+    extraMenuItems: (@Composable (close: () -> Unit) -> Unit)? = null, // Sumi
     modifier: Modifier = Modifier,
     onClick: (ChapterDownloadAction) -> Unit,
 ) {
@@ -263,6 +274,7 @@ private fun ErrorIndicator(
                     isMenuExpanded = false
                 },
             )
+            extraMenuItems?.invoke { isMenuExpanded = false } // Sumi
         }
     }
 }

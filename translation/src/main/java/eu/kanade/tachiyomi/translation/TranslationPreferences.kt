@@ -69,6 +69,10 @@ class TranslationPreferences(
     fun mangaMode(mangaId: Long): Preference<MangaTranslateMode> =
         preferenceStore.getEnum("pref_translation_manga_mode_$mangaId", MangaTranslateMode.DEFAULT)
 
+    /** D10: what happens to the downloaded pages once every page of a chapter is translated. */
+    val afterTranslating: Preference<AfterTranslating> =
+        preferenceStore.getEnum("pref_translation_after_translating", AfterTranslating.KEEP_ORIGINAL)
+
     /** D8: source ids whose images the server must not fetch (deterministic fetch failures). */
     val serverFetchBlacklist: Preference<Set<String>> =
         preferenceStore.getStringSet("pref_translation_fetch_blacklist", emptySet())
@@ -100,6 +104,11 @@ class TranslationPreferences(
         WEBP(SYMR.strings.sumi_compression_webp),
         JPEG(SYMR.strings.sumi_compression_jpeg),
         AUTO(SYMR.strings.sumi_compression_auto),
+    }
+
+    enum class AfterTranslating(val titleRes: StringResource) {
+        KEEP_ORIGINAL(SYMR.strings.sumi_keep_original),
+        DELETE_ORIGINAL(SYMR.strings.sumi_delete_original),
     }
 
     enum class MarkPosition(val titleRes: StringResource) {

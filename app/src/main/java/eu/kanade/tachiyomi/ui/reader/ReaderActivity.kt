@@ -440,6 +440,13 @@ class ReaderActivity : BaseActivity() {
                     onShareCombined = viewModel::shareImages,
                     onSaveCombined = viewModel::saveImages,
                     hasExtraPage = (state.dialog as? ReaderViewModel.Dialog.PageActions)?.extraPage != null,
+                    // Sumi -->
+                    sumiActions = {
+                        (state.dialog as? ReaderViewModel.Dialog.PageActions)?.page?.let {
+                            eu.kanade.tachiyomi.ui.reader.translation.SumiReaderUi.PageToggle(viewModel, it, onDismissRequest)
+                        }
+                    },
+                    // Sumi <--
                 )
             }
 
@@ -781,6 +788,9 @@ class ReaderActivity : BaseActivity() {
             },
             onClickShiftPage = ::shiftDoublePages,
             // SY <--
+            // Sumi -->
+            sumiAction = { eu.kanade.tachiyomi.ui.reader.translation.SumiReaderUi.ChapterButton(viewModel) },
+            // Sumi <--
         )
     }
 

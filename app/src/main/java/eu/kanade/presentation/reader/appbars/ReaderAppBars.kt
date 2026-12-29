@@ -104,6 +104,9 @@ fun ReaderAppBars(
     onClickChapterList: () -> Unit,
     onClickPageLayout: () -> Unit,
     onClickShiftPage: () -> Unit,
+    // Sumi -->
+    sumiAction: @Composable () -> Unit = {},
+    // Sumi <--
     // SY <--
 ) {
     val backgroundColor = MaterialTheme.colorScheme
@@ -251,6 +254,9 @@ fun ReaderAppBars(
                     onClickShare = onShare,
                     onClickPageLayout = onClickPageLayout,
                     onClickShiftPage = onClickShiftPage,
+                    // Sumi -->
+                    sumiAction = sumiAction,
+                    // Sumi <--
                     // SY <--
                 )
             }

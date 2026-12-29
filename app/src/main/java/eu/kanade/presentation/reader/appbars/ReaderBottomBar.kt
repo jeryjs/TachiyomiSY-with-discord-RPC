@@ -49,6 +49,9 @@ fun ReaderBottomBar(
     onClickPageLayout: () -> Unit,
     onClickShiftPage: () -> Unit,
     // SY <--
+    // Sumi -->
+    sumiAction: @Composable () -> Unit = {},
+    // Sumi <--
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -151,6 +154,10 @@ fun ReaderBottomBar(
                 )
             }
         }
+
+        // Sumi -->
+        sumiAction()
+        // Sumi <--
 
         IconButton(onClick = onClickSettings) {
             Icon(

@@ -13,6 +13,7 @@ import eu.kanade.presentation.util.formattedMessage
 import eu.kanade.tachiyomi.databinding.ReaderErrorBinding
 import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.ui.reader.model.ReaderPage
+import eu.kanade.tachiyomi.ui.reader.translation.SumiReader
 import eu.kanade.tachiyomi.ui.reader.viewer.ReaderPageImageView
 import eu.kanade.tachiyomi.ui.reader.viewer.ReaderProgressIndicator
 import eu.kanade.tachiyomi.ui.webview.WebViewActivity
@@ -134,7 +135,7 @@ class WebtoonPageHolder(
             launch(Dispatchers.IO) {
                 loader.loadPage(page)
             }
-            page.statusFlow.collectLatest { state ->
+            /* Sumi --> */ SumiReader.states(viewer.activity.viewModel, page) /* Sumi <-- */.collectLatest { state ->
                 when (state) {
                     Page.State.Queue -> setQueued()
                     Page.State.LoadPage -> setLoading()
@@ -184,7 +185,9 @@ class WebtoonPageHolder(
     private suspend fun setImage() {
         progressIndicator.setProgress(0)
 
-        val streamFn = page?.stream ?: return
+        // Sumi -->
+        val streamFn = page?.let { SumiReader.stream(viewer.activity.viewModel, it, it.stream, ::setError) } ?: return
+        // Sumi <--
 
         try {
             val buffer = withContext(Dispatchers.IO) { streamFn().use { Buffer().readFrom(it) } }
@@ -284,7 +287,7 @@ class WebtoonPageHolder(
             errorLayout = ReaderErrorBinding.inflate(LayoutInflater.from(context), frame, true)
             errorLayout?.root?.layoutParams = FrameLayout.LayoutParams(MATCH_PARENT, (parentHeight * 0.8).toInt())
             errorLayout?.actionRetry?.setOnClickListener {
-                page?.let { it.chapter.pageLoader?.retryPage(it) }
+                page?.let { /* Sumi --> */ if (!SumiReader.retry(viewer.activity.viewModel, it)) /* Sumi <-- */ it.chapter.pageLoader?.retryPage(it) }
             }
         }
 
@@ -302,6 +305,9 @@ class WebtoonPageHolder(
         }
 
         errorLayout?.errorMessage?.text = with(context) { error?.formattedMessage }
+        // Sumi -->
+        errorLayout?.root?.let { SumiReader.bindError(it, viewer.activity.viewModel, error) }
+        // Sumi <--
             ?: context.stringResource(MR.strings.decode_image_error)
 
         return errorLayout!!

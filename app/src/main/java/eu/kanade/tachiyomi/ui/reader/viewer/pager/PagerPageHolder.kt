@@ -10,6 +10,7 @@ import eu.kanade.tachiyomi.databinding.ReaderErrorBinding
 import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.ui.reader.model.InsertPage
 import eu.kanade.tachiyomi.ui.reader.model.ReaderPage
+import eu.kanade.tachiyomi.ui.reader.translation.SumiReader
 import eu.kanade.tachiyomi.ui.reader.viewer.ReaderPageImageView
 import eu.kanade.tachiyomi.ui.reader.viewer.ReaderProgressIndicator
 import eu.kanade.tachiyomi.ui.webview.WebViewActivity
@@ -120,7 +121,7 @@ class PagerPageHolder(
             launch(Dispatchers.IO) {
                 loader.loadPage(page)
             }
-            page.statusFlow.collectLatest { state ->
+            /* Sumi --> */ SumiReader.states(viewer.activity.viewModel, page) /* Sumi <-- */.collectLatest { state ->
                 when (state) {
                     Page.State.Queue -> setQueued()
                     Page.State.LoadPage -> setLoading()
@@ -176,9 +177,11 @@ class PagerPageHolder(
         }
         // SY <--
 
-        val streamFn = page.stream ?: return
+        // Sumi -->
+        val streamFn = SumiReader.stream(viewer.activity.viewModel, page, page.stream, ::setError) ?: return
+        val streamFn2 = extraPage?.let { SumiReader.stream(viewer.activity.viewModel, it, it.stream, ::setError) ?: return }
+        // Sumi <--
         // SY -->
-        val streamFn2 = extraPage?.stream
         // SY <--
 
         try {
@@ -454,7 +457,7 @@ class PagerPageHolder(
             errorLayout = ReaderErrorBinding.inflate(LayoutInflater.from(context), this, true)
             errorLayout?.actionRetry?.viewer = viewer
             errorLayout?.actionRetry?.setOnClickListener {
-                page.chapter.pageLoader?.retryPage(page)
+                /* Sumi --> */ if (!SumiReader.retry(viewer.activity.viewModel, page)) /* Sumi <-- */ page.chapter.pageLoader?.retryPage(page)
             }
         }
 
@@ -473,6 +476,9 @@ class PagerPageHolder(
         }
 
         errorLayout?.errorMessage?.text = with(context) { error?.formattedMessage }
+        // Sumi -->
+        errorLayout?.root?.let { SumiReader.bindError(it, viewer.activity.viewModel, error) }
+        // Sumi <--
             ?: context.stringResource(MR.strings.decode_image_error)
 
         errorLayout?.root?.isVisible = true

@@ -179,6 +179,9 @@ class ReaderViewModel(
     private val trackerManager: TrackerManager,
     private val cbzCrypto: CbzCrypto,
     // SY <--
+    // Sumi -->
+    val readerTranslation: eu.kanade.tachiyomi.translation.ReaderTranslation,
+    // Sumi <--
 ) : ViewModel() {
 
     @AssistedFactory
@@ -727,6 +730,9 @@ class ReaderViewModel(
         // SY -->
         mutableState.update { it.copy(currentPageText = currentPageText) }
         // SY <--
+        // Sumi -->
+        eu.kanade.tachiyomi.ui.reader.translation.SumiReader.onPageSelected(this, page)
+        // Sumi <--
 
         val selectedChapter = page.chapter
         val pages = selectedChapter.pages ?: return

@@ -10,6 +10,7 @@ import eu.kanade.tachiyomi.databinding.ReaderErrorBinding
 import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.ui.reader.model.InsertPage
 import eu.kanade.tachiyomi.ui.reader.model.ReaderPage
+import eu.kanade.tachiyomi.translation.ImageSwap
 import eu.kanade.tachiyomi.ui.reader.translation.SumiReader
 import eu.kanade.tachiyomi.ui.reader.viewer.ReaderPageImageView
 import eu.kanade.tachiyomi.ui.reader.viewer.ReaderProgressIndicator
@@ -63,6 +64,10 @@ class PagerPageHolder(
 
     private val scope = MainScope()
 
+    // Sumi -->
+    private val swap = ImageSwap(this)
+    // Sumi <--
+
     /**
      * Job for loading the page and processing changes to the page's status.
      */
@@ -89,6 +94,7 @@ class PagerPageHolder(
     @SuppressLint("ClickableViewAccessibility")
     override fun onDetachedFromWindow() {
         super.onDetachedFromWindow()
+        /* Sumi --> */ swap.clear() /* Sumi <-- */
         loadJob?.cancel()
         loadJob = null
         // SY -->
@@ -211,6 +217,7 @@ class PagerPageHolder(
                 Triple(source, isAnimated, background)
             }
             withContext(Dispatchers.Main) {
+                /* Sumi --> */ swap.cover() /* Sumi <-- */
                 setImage(
                     source,
                     isAnimated,
@@ -427,12 +434,14 @@ class PagerPageHolder(
      * Called when the page has an error.
      */
     private fun setError(error: Throwable?) {
+        /* Sumi --> */ swap.clear() /* Sumi <-- */
         progressIndicator?.hide()
         showErrorLayout(error)
     }
 
     override fun onImageLoaded() {
         super.onImageLoaded()
+        /* Sumi --> */ swap.reveal() /* Sumi <-- */
         progressIndicator?.hide()
     }
 

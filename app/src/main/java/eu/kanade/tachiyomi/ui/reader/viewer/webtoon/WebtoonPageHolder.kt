@@ -13,6 +13,7 @@ import eu.kanade.presentation.util.formattedMessage
 import eu.kanade.tachiyomi.databinding.ReaderErrorBinding
 import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.ui.reader.model.ReaderPage
+import eu.kanade.tachiyomi.translation.ImageSwap
 import eu.kanade.tachiyomi.ui.reader.translation.SumiReader
 import eu.kanade.tachiyomi.ui.reader.viewer.ReaderPageImageView
 import eu.kanade.tachiyomi.ui.reader.viewer.ReaderProgressIndicator
@@ -74,6 +75,10 @@ class WebtoonPageHolder(
 
     private val scope = MainScope()
 
+    // Sumi -->
+    private val swap = ImageSwap(frame)
+    // Sumi <--
+
     /**
      * Job for loading the page.
      */
@@ -116,6 +121,7 @@ class WebtoonPageHolder(
         loadJob = null
 
         removeErrorLayout()
+        /* Sumi --> */ swap.reset() /* Sumi <-- */
         frame.recycle()
         progressIndicator.setProgress(0)
         progressContainer.isVisible = true
@@ -198,6 +204,7 @@ class WebtoonPageHolder(
                 Pair(source, isAnimated)
             }
             withContext(Dispatchers.Main) {
+                /* Sumi --> */ swap.cover() /* Sumi <-- */
                 frame.setImage(
                     source,
                     isAnimated,
@@ -251,6 +258,7 @@ class WebtoonPageHolder(
      * Called when the page has an error.
      */
     private fun setError(error: Throwable?) {
+        /* Sumi --> */ swap.clear() /* Sumi <-- */
         progressContainer.isVisible = false
         initErrorLayout(error)
     }
@@ -259,6 +267,7 @@ class WebtoonPageHolder(
      * Called when the image is decoded and going to be displayed.
      */
     private fun onImageDecoded() {
+        /* Sumi --> */ swap.reveal() /* Sumi <-- */
         progressContainer.isVisible = false
         removeErrorLayout()
     }

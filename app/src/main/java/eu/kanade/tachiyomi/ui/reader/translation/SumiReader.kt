@@ -17,7 +17,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.withContext
+import logcat.LogPriority
 import okio.Buffer
+import tachiyomi.core.common.util.system.logcat
 import tachiyomi.core.common.util.system.ImageUtil
 import java.io.InputStream
 
@@ -81,14 +83,28 @@ object SumiReader {
         val manga = vm.state.value.mergedManga?.get(key.mangaId) ?: vm.manga
         if (manga != null) rt.decideManga(manga, vm.state.value.source?.lang)
         if (!rt.wantsTranslation(key)) return original
-        rt.cachedFile(key)?.let { f -> return { f.inputStream() } }
+        val t0 = System.nanoTime()
+        rt.cachedFile(key)?.let { f ->
+            log(key, "cache", t0)
+            return { f.inputStream() }
+        }
         val bytes = withContext(Dispatchers.IO) { original().use { it.readBytes() } }
         if (ImageUtil.isAnimatedAndSupported(Buffer().write(bytes))) return original
         prefetch(vm, source(page))
         return when (val d = rt.display(key) { bytes }) {
             ReaderTranslation.Display.Original -> original
-            is ReaderTranslation.Display.Translated -> { { d.file.inputStream() } }
+            is ReaderTranslation.Display.Translated -> {
+                log(key, if (d.fromCache) "cache" else "server", t0)
+                val file = d.file
+                return { file.inputStream() }
+            }
             is ReaderTranslation.Display.Failed -> throw SumiPageException(d.failed)
+        }
+    }
+
+    private fun log(key: PageKey, how: String, t0: Long) {
+        logcat(LogPriority.INFO, tag = "SumiReader") {
+            "page ch=${key.chapterId} p=${key.pageIndex} via=$how ms=${(System.nanoTime() - t0) / 1_000_000}"
         }
     }
 

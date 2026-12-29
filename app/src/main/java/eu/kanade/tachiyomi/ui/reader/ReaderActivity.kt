@@ -404,6 +404,9 @@ class ReaderActivity : BaseActivity() {
                     onShowMenus = { setMenuVisibility(true) },
                     onHideMenus = { setMenuVisibility(false) },
                     viewModel = settingsviewModel,
+                    // Sumi -->
+                    sumiSeries = { eu.kanade.tachiyomi.ui.reader.translation.SumiReaderUi.SeriesMode(viewModel) },
+                    // Sumi <--
                 )
             }
 

@@ -131,7 +131,7 @@ object SumiReader {
         if (!rt.enabled) return original.also { overlay?.stop() }
         val key = key(vm, page) ?: return original.also { overlay?.stop() }
         val manga = vm.state.value.mergedManga?.get(key.mangaId) ?: vm.manga
-        if (manga != null) rt.decideManga(manga, vm.state.value.source?.lang)
+        if (manga != null) rt.decideManga(manga, vm.state.value.source?.lang, vm.manga?.id ?: manga.id)
         if (!rt.wantsTranslation(key)) return original.also { overlay?.stop() }
         val t0 = System.nanoTime()
         rt.cachedStream(key)?.let { open ->

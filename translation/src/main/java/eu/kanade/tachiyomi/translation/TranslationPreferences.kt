@@ -13,7 +13,7 @@ import tachiyomi.i18n.sy.SYMR
  * Preferences of the Sumi translation connector.
  *
  * Defaults follow docs/DECISIONS.md: off by default, WebP 95 shared by upload and download (D9),
- * streaming on (D6), translate-after-download off, "server" context depth (D19).
+ * streaming on (D6), auto-translate on (D29; the master switch is off), "server" context depth (D19).
  */
 @Inject
 @SingleIn(AppScope::class)
@@ -54,13 +54,20 @@ class TranslationPreferences(
         MarkPosition.BOTTOM_CENTER,
     )
 
-    /** Translate after download. */
+    /** Auto-translate while reading and after download (D22, D29). */
     val autoTranslate: Preference<Boolean> =
-        preferenceStore.getBoolean("pref_translation_auto_translate", false)
+        preferenceStore.getBoolean("pref_translation_auto_translate", true)
 
-    /** Source ids (as strings) whose downloads are auto-translated (D22). Default: none. */
+    /** Source ids (as strings) to auto-translate (D22). Empty (default) = every source. */
     val autoTranslateSources: Preference<Set<String>> =
         preferenceStore.getStringSet("pref_translation_auto_translate_sources", emptySet())
+
+    /** Bottom-bar chapter button (D29). Page long-press "Translate page" stays either way. */
+    val showReaderButton: Preference<Boolean> = preferenceStore.getBoolean("pref_translation_reader_button", true)
+
+    /** Per-manga override of the auto-translate rules (D22), set in the reader's settings sheet. */
+    fun mangaMode(mangaId: Long): Preference<MangaTranslateMode> =
+        preferenceStore.getEnum("pref_translation_manga_mode_$mangaId", MangaTranslateMode.DEFAULT)
 
     /** D8: source ids whose images the server must not fetch (deterministic fetch failures). */
     val serverFetchBlacklist: Preference<Set<String>> =

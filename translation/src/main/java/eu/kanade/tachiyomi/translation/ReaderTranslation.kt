@@ -20,7 +20,7 @@ import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Reader-side state of one-shot translation (P4): per-chapter on/off (D22 default, reader toggle),
- * per-page "show original", failures for tap-retry / long-press details (D12), visible-page priority.
+ * per-page override (long-press "Translate page" / "Show original page"), per-manga mode (D22), failures for tap-retry / long-press details (D12), visible-page priority.
  * The :app adapter maps ReaderPage <-> [PageKey]; holders re-render when [pageVersion] changes.
  */
 @Inject
@@ -28,7 +28,7 @@ import java.util.concurrent.ConcurrentHashMap
 class ReaderTranslation(
     val prefs: TranslationPreferences,
     storage: TranslationStorage,
-    private val languageHint: MangaLanguageHint,
+    private val policy: AutoTranslatePolicy,
 ) {
     sealed interface Display {
         data object Original : Display
@@ -50,7 +50,11 @@ class ReaderTranslation(
     private val chapterOn = ConcurrentHashMap<Long, Boolean>()
     private val mangaDefault = ConcurrentHashMap<Long, Boolean>()
     private val mangaLang = ConcurrentHashMap<Long, String>()
-    private val originals = ConcurrentHashMap.newKeySet<Pair<Long, Int>>()
+    private val pageOverride = ConcurrentHashMap<Pair<Long, Int>, Boolean>()
+
+    /** Bumped when the per-manga mode changes: every page re-renders. */
+    @Volatile
+    private var epoch = 0L
     private val failures = ConcurrentHashMap<Pair<Long, Int>, PageTranslation.Failed>()
 
     @Volatile
@@ -59,7 +63,7 @@ class ReaderTranslation(
     val enabled: Boolean get() = prefs.enabled.get()
 
     fun pageVersion(chapterId: Long, pageIndex: Int): Flow<Long> = _tick
-        .map { (chapterTicks[chapterId] ?: 0L) + (pageTicks[chapterId to pageIndex] ?: 0L) }
+        .map { epoch + (chapterTicks[chapterId] ?: 0L) + (pageTicks[chapterId to pageIndex] ?: 0L) }
         .distinctUntilChanged()
 
     private fun bump(chapterId: Long, pageIndex: Int? = null) {
@@ -71,19 +75,23 @@ class ReaderTranslation(
         _tick.update { it + 1 }
     }
 
-    /** Reader default per manga = the D22 auto-translate filter; the reader toggle wins per chapter. */
-    suspend fun decideManga(manga: tachiyomi.domain.manga.model.Manga, sourceLang: String?) {
+    /** Reader default per manga = [AutoTranslatePolicy] (D22); the reader toggle wins per chapter. */
+    suspend fun decideManga(manga: tachiyomi.domain.manga.model.Manga, sourceLang: String?, modeMangaId: Long = manga.id) {
         if (mangaDefault.containsKey(manga.id)) return
-        val hint = runCatching { languageHint.await(manga) }.getOrNull()
-        (hint ?: sourceLang)?.let { mangaLang.putIfAbsent(manga.id, it) }
-        val on = AutoTranslateFilter.shouldAutoTranslate(
-            sourceId = manga.source,
-            sourceLang = sourceLang,
-            mangaLangHint = hint,
-            targetLang = prefs.targetLanguage.get(),
-            settings = prefs.autoTranslateSettings(),
-        )
-        mangaDefault.putIfAbsent(manga.id, on)
+        val d = policy.decide(manga, sourceLang, modeMangaId)
+        d.contentLang?.let { mangaLang.putIfAbsent(manga.id, it) }
+        if (mangaDefault.putIfAbsent(manga.id, d.translate) == null) _tick.update { it + 1 }
+    }
+
+    /** Reader settings sheet: per-manga Default/On/Off (D22). Resets this session's toggles. */
+    fun setMangaMode(mangaId: Long, mode: MangaTranslateMode) {
+        prefs.mangaMode(mangaId).set(mode)
+        mangaDefault.clear()
+        chapterOn.clear()
+        pageOverride.clear()
+        failures.clear()
+        epoch++
+        _tick.update { it + 1 }
     }
 
     /** Content language for `options.source_lang` (known after [decideManga]). */
@@ -95,15 +103,18 @@ class ReaderTranslation(
     /** Reader menu: translate chapter (true) / show original chapter (false). */
     fun setChapterActive(chapterId: Long, on: Boolean) {
         chapterOn[chapterId] = on
-        originals.removeIf { it.first == chapterId }
+        pageOverride.keys.removeIf { it.first == chapterId }
         failures.keys.removeIf { it.first == chapterId }
         bump(chapterId)
     }
 
-    fun isPageOriginal(chapterId: Long, pageIndex: Int) = (chapterId to pageIndex) in originals
+    /** Whether this page shows (or is getting) a translation: its long-press override, else the chapter state. */
+    fun isPageTranslated(chapterId: Long, mangaId: Long, pageIndex: Int) =
+        enabled && (pageOverride[chapterId to pageIndex] ?: isActive(chapterId, mangaId))
 
-    fun setPageOriginal(chapterId: Long, pageIndex: Int, original: Boolean) {
-        if (original) originals += chapterId to pageIndex else originals -= chapterId to pageIndex
+    /** Page long-press: "Translate page" works regardless of filters and the bottom-bar button (D22, D29). */
+    fun setPageTranslated(chapterId: Long, pageIndex: Int, translated: Boolean) {
+        pageOverride[chapterId to pageIndex] = translated
         bump(chapterId, pageIndex)
     }
 
@@ -121,8 +132,7 @@ class ReaderTranslation(
         return had
     }
 
-    fun wantsTranslation(key: PageKey): Boolean =
-        isActive(key.chapterId, key.mangaId) && (key.chapterId to key.pageIndex) !in originals
+    fun wantsTranslation(key: PageKey): Boolean = isPageTranslated(key.chapterId, key.mangaId, key.pageIndex)
 
     /** Local cache hit (no network), or null. */
     fun cachedStream(key: PageKey): (() -> InputStream)? = if (wantsTranslation(key)) translator.cached(key) else null

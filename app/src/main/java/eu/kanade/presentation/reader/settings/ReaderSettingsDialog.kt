@@ -24,6 +24,9 @@ fun ReaderSettingsDialog(
     onShowMenus: () -> Unit,
     onHideMenus: () -> Unit,
     viewModel: ReaderSettingsViewModel,
+    // Sumi -->
+    sumiSeries: @Composable () -> Unit = {},
+    // Sumi <--
 ) {
     val tabTitles = listOf(
         stringResource(MR.strings.pref_category_reading_mode),
@@ -60,7 +63,12 @@ fun ReaderSettingsDialog(
                     .verticalScroll(rememberScrollState()),
             ) {
                 when (page) {
-                    0 -> ReadingModePage(viewModel)
+                    0 -> {
+                        ReadingModePage(viewModel)
+                        // Sumi -->
+                        sumiSeries()
+                        // Sumi <--
+                    }
                     1 -> GeneralPage(viewModel)
                     2 -> ColorFilterPage(viewModel)
                 }

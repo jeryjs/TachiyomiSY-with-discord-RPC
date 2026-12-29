@@ -58,10 +58,33 @@ class MangaLanguageHintTest {
     }
 
     @Test
-    fun `source entries keep stubs, dedupe and sort by label`() {
-        val entries = autoTranslateSourceEntries(
-            listOf(StubSource(2L, "ja", "beta"), StubSource(1L, "en", "Alpha"), StubSource(2L, "ja", "beta")),
+    fun `source groups keep stubs, dedupe, group languages and sort by name`() {
+        val groups = autoTranslateSourceGroups(
+            listOf(
+                StubSource(2L, "ja", "beta"),
+                StubSource(1L, "en", "Alpha"),
+                StubSource(2L, "ja", "beta"),
+                StubSource(3L, "en", "beta"),
+            ),
         )
-        assertEquals(listOf("1" to "Alpha (EN)", "2" to "beta (JA)"), entries)
+        assertEquals(
+            listOf(
+                AutoTranslateSourceGroup("Alpha", listOf(AutoTranslateSourceLang("1", "en"))),
+                AutoTranslateSourceGroup(
+                    "beta",
+                    listOf(AutoTranslateSourceLang("3", "en"), AutoTranslateSourceLang("2", "ja")),
+                ),
+            ),
+            groups,
+        )
+    }
+
+    @Test
+    fun `source checkbox toggles all its languages`() {
+        val g = AutoTranslateSourceGroup("beta", listOf(AutoTranslateSourceLang("3", "en"), AutoTranslateSourceLang("2", "ja")))
+        assertEquals(setOf("9", "3", "2"), g.toggled(setOf("9")))
+        assertEquals(setOf("9", "3", "2"), g.toggled(setOf("9", "2")))
+        assertEquals(setOf("9"), g.toggled(setOf("9", "3", "2")))
+        assertEquals(1, g.selectedCount(setOf("2", "7")))
     }
 }

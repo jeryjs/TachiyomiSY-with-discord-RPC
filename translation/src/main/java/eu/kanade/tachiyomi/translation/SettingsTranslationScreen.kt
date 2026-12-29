@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -18,6 +19,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -28,6 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.TriStateCheckbox
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
@@ -43,6 +46,8 @@ import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -57,6 +62,8 @@ import kotlinx.coroutines.launch
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredrounded.ArrowBack
 import mihon.icons.materialsymbols.rounded.Info
+import mihon.icons.materialsymbols.rounded.KeyboardArrowDown
+import mihon.icons.materialsymbols.rounded.Search
 import mihon.icons.materialsymbols.roundedfilled.Visibility
 import mihon.icons.materialsymbols.roundedfilled.VisibilityOff
 import tachiyomi.core.common.preference.Preference
@@ -74,6 +81,7 @@ import tachiyomi.presentation.core.util.collectAsState
 import tachiyomi.presentation.core.util.secondaryItemAlpha
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
+import java.util.Locale
 
 /**
  * Settings screen for the Sumi translation connector.
@@ -95,8 +103,8 @@ object SettingsTranslationScreen : Screen {
         var cachedInfo by remember { mutableStateOf(SumiInfoCache.decode(preferences.infoCache.get())) }
         var testState by remember { mutableStateOf<ConnectionTestState>(ConnectionTestState.Idle) }
         // SourceManager is exposed to Injekt by a // Sumi --> hook in MetroInjektRegistrar.
-        val sourceEntries by produceState(emptyList<Pair<String, String>>()) {
-            value = autoTranslateSourceEntries(Injekt.get<SourceManager>().getVisibleSources())
+        val sourceGroups by produceState(emptyList<AutoTranslateSourceGroup>()) {
+            value = autoTranslateSourceGroups(Injekt.get<SourceManager>().getVisibleSources())
         }
 
         val formatEntries = TranslationPreferences.CompressionFormat.entries.map {
@@ -277,16 +285,23 @@ object SettingsTranslationScreen : Screen {
                 }
                 item {
                     SwitchPreferenceRow(
+                        preference = preferences.showReaderButton,
+                        title = stringResource(SYMR.strings.sumi_show_reader_button),
+                        subtitle = stringResource(SYMR.strings.sumi_show_reader_button_summary),
+                    )
+                }
+                item {
+                    SwitchPreferenceRow(
                         preference = preferences.autoTranslate,
                         title = stringResource(SYMR.strings.sumi_auto_translate),
                         subtitle = stringResource(SYMR.strings.sumi_auto_translate_summary),
                     )
                 }
                 item {
-                    MultiSelectPreferenceRow(
+                    SourcePickerRow(
                         preference = preferences.autoTranslateSources,
                         title = stringResource(SYMR.strings.sumi_auto_translate_sources),
-                        entries = sourceEntries,
+                        groups = sourceGroups,
                         emptyText = stringResource(SYMR.strings.sumi_auto_translate_no_sources),
                     )
                 }
@@ -609,66 +624,167 @@ private fun <T> ListPreferenceDialog(
     )
 }
 
-/** Multi-select over [entries]; ids selected earlier but no longer listed are kept. */
+/**
+ * D29 source picker: one row per source (tri-state checkbox: all/some/none of its languages),
+ * expandable to one switch per language; the checkbox selects all languages unless all are selected. Ids selected earlier but no longer installed are kept.
+ * Nothing selected = every source (D22).
+ */
 @Composable
-private fun MultiSelectPreferenceRow(
+private fun SourcePickerRow(
     preference: Preference<Set<String>>,
     title: String,
-    entries: List<Pair<String, String>>,
+    groups: List<AutoTranslateSourceGroup>,
     emptyText: String,
 ) {
     val values by preference.collectAsState()
     var dialogShown by rememberSaveable { mutableStateOf(false) }
-    val none = stringResource(MR.strings.none)
-    val subtitle = remember(values, entries, none) {
-        entries.filter { it.first in values }.joinToString { it.second }.ifEmpty { none }
+    val allSources = stringResource(SYMR.strings.sumi_all_sources)
+    val subtitle = remember(values, groups, allSources) {
+        groups.filter { it.selectedCount(values) > 0 }.joinToString { it.name }.ifEmpty { allSources }
     }
 
-    PreferenceRow(
-        title = title,
-        subtitle = subtitle,
-        onClick = { dialogShown = true },
-    )
+    PreferenceRow(title = title, subtitle = subtitle, onClick = { dialogShown = true })
 
-    if (dialogShown) {
-        val selected = remember { values.toMutableStateList() }
-        AlertDialog(
-            onDismissRequest = { dialogShown = false },
-            title = { Text(text = title) },
-            text = {
-                if (entries.isEmpty()) {
-                    Text(text = emptyText)
-                } else {
-                    LazyColumn {
-                        items(entries, key = { it.first }) { (id, label) ->
-                            LabeledCheckbox(
-                                label = label,
-                                checked = id in selected,
-                                onCheckedChange = { checked ->
-                                    if (checked) selected.add(id) else selected.remove(id)
+    if (!dialogShown) return
+    var selected by remember { mutableStateOf(values) }
+    var query by rememberSaveable { mutableStateOf("") }
+    val expanded = remember { mutableStateOf(setOf<String>()) }
+    val shown = remember(groups, query) {
+        val q = query.trim()
+        if (q.isEmpty()) groups else groups.filter { it.name.contains(q, ignoreCase = true) }
+    }
+    AlertDialog(
+        onDismissRequest = { dialogShown = false },
+        title = { Text(text = title) },
+        text = {
+            if (groups.isEmpty()) {
+                Text(text = emptyText)
+                return@AlertDialog
+            }
+            Column {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    placeholder = { Text(stringResource(MR.strings.action_search)) },
+                    leadingIcon = { Icon(MaterialSymbols.Rounded.Search, contentDescription = null) },
+                    singleLine = true,
+                )
+                LazyColumn {
+                    shown.forEach { group ->
+                        val isOpen = group.name in expanded.value
+                        item(key = "g_" + group.name) {
+                            SourceGroupRow(
+                                group = group,
+                                selected = selected,
+                                expanded = isOpen,
+                                onToggle = { selected = group.toggled(selected) },
+                                onExpand = {
+                                    expanded.value = if (isOpen) expanded.value - group.name else expanded.value + group.name
                                 },
                             )
                         }
+                        if (isOpen && group.languages.size > 1) {
+                            items(group.languages, key = { "l_" + it.id }) { lang ->
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(MaterialTheme.shapes.small)
+                                        .clickable { selected = if (lang.id in selected) selected - lang.id else selected + lang.id }
+                                        .heightIn(min = 48.dp)
+                                        .padding(start = 40.dp),
+                                ) {
+                                    Text(
+                                        text = languageLabel(lang.lang),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    Switch(checked = lang.id in selected, onCheckedChange = null)
+                                }
+                            }
+                        }
                     }
                 }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        preference.set(selected.toSet())
-                        dialogShown = false
-                    },
-                ) {
-                    Text(text = stringResource(MR.strings.action_ok))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { dialogShown = false }) {
-                    Text(text = stringResource(MR.strings.action_cancel))
-                }
-            },
-        )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    preference.set(selected)
+                    dialogShown = false
+                },
+            ) {
+                Text(text = stringResource(MR.strings.action_ok))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = { dialogShown = false }) {
+                Text(text = stringResource(MR.strings.action_cancel))
+            }
+        },
+    )
+}
+
+@Composable
+private fun SourceGroupRow(
+    group: AutoTranslateSourceGroup,
+    selected: Set<String>,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    onExpand: () -> Unit,
+) {
+    val count = group.selectedCount(selected)
+    val total = group.languages.size
+    val multi = total > 1
+    val state = when (count) {
+        0 -> ToggleableState.Off
+        total -> ToggleableState.On
+        else -> ToggleableState.Indeterminate
     }
+    val subtitle = when {
+        !multi -> languageLabel(group.languages.first().lang)
+        count in 1 until total ->
+            "$count/$total · " + group.languages.filter { it.id in selected }.joinToString { it.lang.uppercase() }
+        else -> "$total · " + group.languages.joinToString { it.lang.uppercase() }
+    }
+    // Same shape as presentation-core LabeledCheckbox: clipped clickable row, leading checkbox.
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.small)
+            .clickable(onClick = onToggle)
+            .heightIn(min = 48.dp),
+    ) {
+        TriStateCheckbox(state = state, onClick = null)
+        Column(modifier = Modifier.weight(1f).padding(start = 8.dp)) {
+            Text(text = group.name, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.secondaryItemAlpha(),
+            )
+        }
+        if (multi) {
+            IconButton(onClick = onExpand) {
+                Icon(
+                    imageVector = MaterialSymbols.Rounded.KeyboardArrowDown,
+                    contentDescription = null,
+                    modifier = Modifier.rotate(if (expanded) 180f else 0f),
+                )
+            }
+        }
+    }
+}
+
+/** "Japanese (JA)"; codes without a display name (`all`, `other`) show as the code. */
+private fun languageLabel(lang: String): String {
+    if (lang.isBlank()) return "-"
+    val name = Locale.forLanguageTag(lang).getDisplayName(Locale.getDefault())
+    return if (name.isBlank() || name.equals(lang, ignoreCase = true)) lang.uppercase() else "$name (${lang.uppercase()})"
 }
 
 @Composable

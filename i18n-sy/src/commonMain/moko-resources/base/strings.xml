@@ -696,8 +696,8 @@ When this option is disabled, the gestures still work the same way, but those in
     <string name="sumi_enable_translation">Enable translation</string>
     <string name="sumi_enable_translation_summary">Show the translate button in chapter lists and the reader</string>
     <string name="sumi_endpoint">Server URL</string>
-    <string name="sumi_endpoint_summary">Address of your Sumi server, e.g. http://192.168.1.10:8080</string>
-    <string name="sumi_token_summary">Bearer token set in the server config. Stored as a private preference.</string>
+    <string name="sumi_endpoint_summary">Address of your Sumi server, e.g. http://192.168.1.10:5031 (default port 5031)</string>
+    <string name="sumi_token_summary">Token printed by the server at start (sumi-…). Stored as a private preference.</string>
     <string name="sumi_translation_section">Translation</string>
     <string name="sumi_target_language">Target language</string>
     <string name="sumi_models">Models</string>
@@ -723,8 +723,13 @@ When this option is disabled, the gestures still work the same way, but those in
     <string name="sumi_mark_bottom_left">Bottom left</string>
     <string name="sumi_mark_bottom_center">Bottom center</string>
     <string name="sumi_mark_bottom_right">Bottom right</string>
-    <string name="sumi_auto_translate">Translate after download</string>
-    <string name="sumi_auto_translate_summary">Translate downloaded chapters in the background.</string>
+    <string name="sumi_auto_translate">Auto-translate</string>
+    <string name="sumi_auto_translate_summary">Translate chapters while reading and after download.</string>
+    <string name="sumi_show_reader_button">Show translate button in reader</string>
+    <string name="sumi_show_reader_button_summary">Translate page stays in the page long-press menu.</string>
+    <string name="sumi_series_auto_translate">Auto-translate this series</string>
+    <string name="sumi_translate_page">Translate page</string>
+    <string name="sumi_all_sources">All sources</string>
     <string name="sumi_context_depth">Context depth</string>
     <string name="sumi_context_depth_server">Server default</string>
     <string name="sumi_test_connection">Test connection</string>
@@ -734,8 +739,8 @@ When this option is disabled, the gestures still work the same way, but those in
     <string name="sumi_server_default">Server default</string>
     <string name="sumi_default">default</string>
     <string name="sumi_translation_enabled">Translation enabled</string>
-    <string name="sumi_auto_translate_sources">Sources to translate after download</string>
-    <string name="sumi_auto_translate_sources_summary">Chapters already in the target language are skipped. E-Hentai galleries use their own language.</string>
+    <string name="sumi_auto_translate_sources">Sources to auto-translate</string>
+    <string name="sumi_auto_translate_sources_summary">None selected: every source. Chapters already in the target language are skipped; E-Hentai galleries use their own language. A series can override this in the reader settings.</string>
     <string name="sumi_auto_translate_no_sources">No sources installed</string>
     <string name="sumi_translate_chapter">Translate chapter</string>
     <string name="sumi_show_original_chapter">Show original chapter</string>

@@ -1,5 +1,8 @@
 package eu.kanade.tachiyomi.translation
 
+import eu.kanade.tachiyomi.translation.MangaTranslateMode.DEFAULT
+import eu.kanade.tachiyomi.translation.MangaTranslateMode.OFF
+import eu.kanade.tachiyomi.translation.MangaTranslateMode.ON
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -8,34 +11,61 @@ import org.junit.jupiter.api.Test
 
 class AutoTranslateFilterTest {
 
-    private val on = AutoTranslateSettings(enabled = true, autoTranslate = true, sourceIds = setOf("1", "2"))
+    private val all = AutoTranslateSettings(enabled = true, autoTranslate = true, sourceIds = emptySet())
+    private val picked = all.copy(sourceIds = setOf("1", "2"))
 
     private fun decide(
         sourceId: Long = 1,
         sourceLang: String? = "ja",
         hint: String? = null,
         target: String = "en",
-        settings: AutoTranslateSettings = on,
-    ) = AutoTranslateFilter.shouldAutoTranslate(sourceId, sourceLang, hint, target, settings)
+        settings: AutoTranslateSettings = all,
+        mode: MangaTranslateMode = DEFAULT,
+    ) = AutoTranslateFilter.shouldAutoTranslate(sourceId, sourceLang, hint, target, settings, mode)
 
     @Test
-    fun `master switch off blocks`() = assertFalse(decide(settings = on.copy(enabled = false)))
+    fun `master switch off blocks even a per-manga On`() {
+        assertFalse(decide(settings = all.copy(enabled = false)))
+        assertFalse(decide(settings = all.copy(enabled = false), mode = ON))
+    }
 
     @Test
-    fun `auto-translate off blocks`() = assertFalse(decide(settings = on.copy(autoTranslate = false)))
+    fun `auto-translate off blocks unless the manga is On`() {
+        assertFalse(decide(settings = all.copy(autoTranslate = false)))
+        assertTrue(decide(settings = all.copy(autoTranslate = false), mode = ON))
+    }
 
     @Test
-    fun `unselected source blocks`() = assertFalse(decide(sourceId = 3))
+    fun `no source selected means every source`() {
+        assertTrue(decide(sourceId = 99, sourceLang = "ja"))
+        assertTrue(decide(sourceId = 98, sourceLang = "ko"))
+    }
 
     @Test
-    fun `default prefs select no source`() =
-        assertFalse(decide(settings = on.copy(sourceIds = emptySet())))
+    fun `no source selected still skips the target language`() = assertFalse(decide(sourceId = 99, sourceLang = "en"))
 
     @Test
-    fun `foreign source language translates`() = assertTrue(decide(sourceLang = "ja"))
+    fun `selected sources are the only ones`() {
+        assertTrue(decide(sourceId = 1, settings = picked))
+        assertFalse(decide(sourceId = 3, settings = picked))
+    }
 
     @Test
-    fun `source already in target language is skipped`() = assertFalse(decide(sourceLang = "en"))
+    fun `selected source in the target language is skipped`() =
+        assertFalse(decide(sourceId = 2, sourceLang = "en", settings = picked))
+
+    @Test
+    fun `per-manga On overrides source list and language skip`() {
+        assertTrue(decide(sourceId = 3, settings = picked, mode = ON))
+        assertTrue(decide(sourceLang = "en", mode = ON))
+        assertTrue(decide(sourceLang = "all", hint = "en", mode = ON))
+    }
+
+    @Test
+    fun `per-manga Off blocks a source that would translate`() {
+        assertFalse(decide(sourceLang = "ja", mode = OFF))
+        assertFalse(decide(sourceId = 1, settings = picked, mode = OFF))
+    }
 
     @Test
     fun `regional subtags compare by primary subtag`() {

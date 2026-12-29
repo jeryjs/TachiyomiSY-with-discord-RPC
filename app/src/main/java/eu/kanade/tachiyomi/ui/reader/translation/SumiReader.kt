@@ -25,8 +25,10 @@ import eu.kanade.tachiyomi.ui.reader.model.ReaderPage
 import eu.kanade.tachiyomi.ui.reader.viewer.ReaderPageImageView
 import eu.kanade.tachiyomi.ui.reader.viewer.webtoon.WebtoonStripImageView
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import logcat.LogPriority
@@ -50,6 +52,9 @@ object SumiReader {
     }
 
     private val pagerCrops = WeakHashMap<StreamOverlay, CropBox>()
+
+    /** P7c: the prefetch wait of each reader; replaced on every page change. */
+    private val prefetchJobs = WeakHashMap<ReaderViewModel, Job>()
 
     private fun source(page: ReaderPage): ReaderPage = (page as? InsertPage)?.parent ?: page
 
@@ -145,8 +150,7 @@ object SumiReader {
         val rt = vm.readerTranslation
         if (!rt.enabled) return original.also { overlay?.stop() }
         val key = key(vm, page) ?: return original.also { overlay?.stop() }
-        val manga = vm.state.value.mergedManga?.get(key.mangaId) ?: vm.manga
-        if (manga != null) rt.decideManga(manga, vm.state.value.source?.lang, vm.manga?.id ?: manga.id)
+        decide(vm, page)
         if (!rt.wantsTranslation(key)) return original.also { overlay?.stop() }
         val t0 = System.nanoTime()
         // P7b: cache lookups touch SAF (binder calls): off the main thread, webtoon binds run on Main
@@ -200,6 +204,13 @@ object SumiReader {
         }
     }
 
+    /** Auto-translate decision for the page's manga (D22); memoized per manga in ReaderTranslation. */
+    private suspend fun decide(vm: ReaderViewModel, page: ReaderPage) {
+        val mangaId = source(page).chapter.chapter.mangaId
+        val manga = vm.state.value.mergedManga?.get(mangaId) ?: vm.manga ?: return
+        vm.readerTranslation.decideManga(manga, vm.state.value.source?.lang, vm.manga?.id ?: manga.id)
+    }
+
     private fun log(key: PageKey, how: String, t0: Long) {
         logcat(LogPriority.INFO, tag = "SumiReader") {
             "page ch=" + key.chapterId + " p=" + key.pageIndex + " via=" + how + " ms=" + (System.nanoTime() - t0) / 1_000_000
@@ -208,21 +219,32 @@ object SumiReader {
 
     /**
      * P7: background (lowest priority) translation of the next N loaded pages, continuing into the next
-     * chapter when enabled and the reader has loaded it. Pages the loader has not fetched yet are skipped
-     * (no extra source traffic); the visible page always goes first (stream priority on the server).
+     * chapter when enabled and the reader has loaded it. P7c: a page the loader is still fetching is queued
+     * once it becomes Ready (it used to be skipped, so online chapters never prefetched); nothing triggers
+     * extra source traffic. The wait is cancelled on the next page change. The visible page always goes
+     * first (stream priority on the server).
      */
     private fun prefetch(vm: ReaderViewModel, page: ReaderPage) {
+        prefetchJobs.remove(vm)?.cancel()
         val rt = vm.readerTranslation
-        var left = rt.prefs.prefetchPages.get()
-        if (left <= 0 || !rt.enabled) return
+        val count = rt.prefs.prefetchPages.get()
+        if (count <= 0 || !rt.enabled) return
         val pages = page.chapter.pages ?: return
         val next = if (rt.prefs.prefetchNextChapter.get()) vm.state.value.viewerChapters?.nextChapter?.pages.orEmpty() else emptyList()
-        for (p in pages.drop(page.index + 1) + next) {
-            if (left-- <= 0) break
-            val fn = p.stream ?: continue
-            if (p.status != Page.State.Ready) continue
-            val key = key(vm, p) ?: continue
-            rt.prefetch(key) { fn().use { it.readBytes() } }
+        val ahead = (pages.drop(page.index + 1) + next).take(count)
+        if (ahead.isEmpty()) return
+        prefetchJobs[vm] = vm.viewModelScope.launch {
+            for (p in ahead) {
+                launch {
+                    if (p.statusFlow.first { it == Page.State.Ready || it is Page.State.Error } != Page.State.Ready) return@launch
+                    val fn = p.stream ?: return@launch
+                    // P7c: page select runs before any holder resolves -> decide the manga here too (memoized),
+                    // else wantsTranslation is still false and nothing was ever prefetched on a fresh open.
+                    decide(vm, p)
+                    val key = key(vm, p) ?: return@launch
+                    rt.prefetch(key) { fn().use { it.readBytes() } }
+                }
+            }
         }
     }
 

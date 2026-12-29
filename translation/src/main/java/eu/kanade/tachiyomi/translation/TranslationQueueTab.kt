@@ -38,6 +38,9 @@ import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
@@ -200,10 +203,39 @@ private fun ReorderableCollectionItemScope.QueueRow(
     onDetails: () -> Unit,
 ) {
     val failed = item.state as? QueuedTranslation.State.Failed
+    // P7c: TalkBack users cannot drag; the row exposes the overflow actions as custom actions
+    val top = stringResource(MR.strings.action_move_to_top)
+    val bottom = stringResource(MR.strings.action_move_to_bottom)
+    val cancel = stringResource(MR.strings.action_cancel)
+    val retry = stringResource(MR.strings.action_retry)
+    val a11y = Modifier.semantics {
+        customActions = listOfNotNull(
+            if (failed != null) {
+                CustomAccessibilityAction(retry) {
+                    onRetry()
+                    true
+                }
+            } else {
+                null
+            },
+            CustomAccessibilityAction(top) {
+                onMove(true)
+                true
+            },
+            CustomAccessibilityAction(bottom) {
+                onMove(false)
+                true
+            },
+            CustomAccessibilityAction(cancel) {
+                onCancel()
+                true
+            },
+        )
+    }
     Surface(
         color = if (dragging) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent,
         shadowElevation = if (dragging) 4.dp else 0.dp,
-        modifier = if (failed != null) Modifier.combinedClickable(onClick = onRetry, onLongClick = onDetails) else Modifier,
+        modifier = a11y.then(if (failed != null) Modifier.combinedClickable(onClick = onRetry, onLongClick = onDetails) else Modifier),
     ) {
         Row(
             modifier = Modifier.padding(start = MaterialTheme.padding.small, end = MaterialTheme.padding.extraSmall),
@@ -245,7 +277,7 @@ private fun ReorderableCollectionItemScope.QueueRow(
             }
             var menu by remember { mutableStateOf(false) }
             IconButton(onClick = { menu = true }) {
-                Icon(MaterialSymbols.Rounded.MoreVert, contentDescription = null)
+                Icon(MaterialSymbols.Rounded.MoreVert, contentDescription = stringResource(MR.strings.action_menu_overflow_description))
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     if (failed != null) {
                         DropdownMenuItem(text = { Text(stringResource(MR.strings.action_retry)) }, onClick = {

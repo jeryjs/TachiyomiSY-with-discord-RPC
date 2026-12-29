@@ -158,14 +158,16 @@ class SumiJobClient(
      * reconnects at once; every connect starts with a full `snapshot` (PROTOCOL "Stateless reconnect").
      * The server sets no SSE ids today; if one ever does, it is echoed back as Last-Event-ID.
      */
-    fun events(id: String, inlineBytes: Long): Flow<SumiStreamEvent> = flow {
+    fun events(id: String, inlineBytes: Long, resubmit: (suspend () -> String)? = null): Flow<SumiStreamEvent> = flow {
+        var jobId = id
         var lastId: String? = null
         var drops = 0
+        var resubmitted = false
         while (true) {
             var terminal = false
             var progressed = false
             val dropped: SumiException? = try {
-                connect(id, inlineBytes, lastId).collect { m ->
+                connect(jobId, inlineBytes, lastId).collect { m ->
                     if (m.id != null) lastId = m.id
                     val ev = SumiEventParser.parse(m.type, m.data) ?: return@collect
                     progressed = true
@@ -174,6 +176,13 @@ class SumiJobClient(
                 }
                 null
             } catch (e: SumiException) {
+                // P7c: a restarted server forgot the job (in-memory): the owner submits it again, once.
+                if (e.failure.code == "not_found" && drops > 0 && resubmit != null && !resubmitted) {
+                    resubmitted = true
+                    jobId = resubmit()
+                    lastId = null
+                    continue
+                }
                 if (e.failure.code !in RECONNECT_CODES) throw e
                 e
             }
@@ -184,6 +193,8 @@ class SumiJobClient(
                     SumiFailure("unreachable", "Stream closed before the page finished", retryable = true),
                 )
             }
+            // P7c: back off while the server is down/restarting (immediate retries burned all attempts)
+            kotlinx.coroutines.delay(minOf(RECONNECT_BASE_MS shl (drops - 1), RECONNECT_MAX_MS))
         }
     }
 
@@ -269,7 +280,9 @@ class SumiJobClient(
 
         /** Server pings every 15 s (PROTOCOL); three missed pings = dead stream. */
         private const val SSE_READ_S = 45L
-        private const val MAX_RECONNECTS = 3
+        private const val MAX_RECONNECTS = 6
+        private const val RECONNECT_BASE_MS = 500L
+        private const val RECONNECT_MAX_MS = 4_000L
         private val RECONNECT_CODES = setOf("unreachable", "timeout")
 
         fun defaultJobHttpClient(): OkHttpClient = OkHttpClient.Builder()

@@ -33,6 +33,14 @@ class TranslationOverlayView(context: Context) : View(context) {
         }
 
     private val items = ArrayList<Patch>()
+
+    /** P7c: one redraw per frame however many patches arrive; patches of one frame share one fade. */
+    private var redrawPosted = false
+    private val onScreen = android.graphics.Rect()
+    private val redraw = Runnable {
+        redrawPosted = false
+        invalidate()
+    }
     private var boxes: List<IntArray> = emptyList()
     private var imageW = 0
     private var imageH = 0
@@ -85,7 +93,22 @@ class TranslationOverlayView(context: Context) : View(context) {
         } else {
             items.add(i, p)
         }
-        invalidate()
+        requestRedraw()
+    }
+
+    private fun requestRedraw() {
+        if (redrawPosted) return
+        redrawPosted = true
+        postOnAnimation(redraw)
+    }
+
+    /** P7c: holders scrolled off screen never animate (no frames requested for invisible fades). */
+    private fun visibleOnScreen() = isAttachedToWindow && isShown && getGlobalVisibleRect(onScreen)
+
+    /** P7c: static content composites as one GPU texture while scrolling; fading content draws directly. */
+    private fun layer(fading: Boolean) {
+        val want = if (!fading && items.isNotEmpty()) LAYER_TYPE_HARDWARE else LAYER_TYPE_NONE
+        if (layerType != want) setLayerType(want, null)
     }
 
     fun clear() {
@@ -94,6 +117,9 @@ class TranslationOverlayView(context: Context) : View(context) {
         boxes = emptyList()
         imageW = 0
         imageH = 0
+        removeCallbacks(redraw)
+        redrawPosted = false
+        layer(fading = true)
         invalidate()
     }
 
@@ -109,6 +135,7 @@ class TranslationOverlayView(context: Context) : View(context) {
         val m = mapper ?: return
         if (imageW <= 0 || !hasContent) return
         val now = AnimationUtils.currentAnimationTimeMillis()
+        val animate = fadeMs > 0L && visibleOnScreen()
         var fading = false
         for (i in items.indices) {
             val p = items[i]
@@ -119,9 +146,10 @@ class TranslationOverlayView(context: Context) : View(context) {
                 }
                 return
             }
-            if (p.shownAt < 0) p.shownAt = now
+            // offscreen: no fade at all (it would only burn frames nobody sees)
+            if (p.shownAt < 0) p.shownAt = if (animate) now else now - fadeMs
             val t = now - p.shownAt
-            paint.alpha = if (fadeMs <= 0L || t >= fadeMs) {
+            paint.alpha = if (!animate || fadeMs <= 0L || t >= fadeMs) {
                 255
             } else {
                 fading = true
@@ -137,7 +165,16 @@ class TranslationOverlayView(context: Context) : View(context) {
                 canvas.drawRect(dst, boxPaint)
             }
         }
+        // switching layer type invalidates: never inside draw
+        val want = if (!fading && items.isNotEmpty()) LAYER_TYPE_HARDWARE else LAYER_TYPE_NONE
+        if (layerType != want) post { layer(fading) }
         if (fading) postInvalidateOnAnimation()
+    }
+
+    override fun onDetachedFromWindow() {
+        removeCallbacks(redraw)
+        redrawPosted = false
+        super.onDetachedFromWindow()
     }
 
     private companion object {

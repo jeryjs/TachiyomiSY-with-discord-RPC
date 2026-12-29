@@ -121,6 +121,13 @@ class TranslationMarkView(context: Context) : View(context) {
 
     fun newLayoutParams(position: MarkPosition) = MarkPlacement.layoutParams(position, d)
 
+    // P7c: a tap on the failure mark must not also reach the reader's tap zones (it turned the page)
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
+    override fun onTouchEvent(event: android.view.MotionEvent): Boolean {
+        if (event.actionMasked == android.view.MotionEvent.ACTION_DOWN && state == State.FAILED) touchOwned = true
+        return super.onTouchEvent(event)
+    }
+
     /** Queued or otherwise unknown: indeterminate shimmer. */
     fun indeterminate() {
         if (state == State.SPIN) return
@@ -323,6 +330,20 @@ class TranslationMarkView(context: Context) : View(context) {
     }
 
     companion object {
+        /** P7c, main thread only: a failure mark took the current gesture. */
+        private var touchOwned = false
+
+        /**
+         * P7c: the reader's gesture detector skips a gesture the failure mark consumed (call after the
+         * children got [ev]). Cleared on up/cancel.
+         */
+        fun ownsTouch(ev: android.view.MotionEvent): Boolean {
+            val owned = touchOwned
+            val a = ev.actionMasked
+            if (a == android.view.MotionEvent.ACTION_UP || a == android.view.MotionEvent.ACTION_CANCEL) touchOwned = false
+            return owned
+        }
+
         private const val SPIN_MS = 1_000L
         private const val STATIC_FRACTION = 0.25f
         private const val WAVE_POINTS = 120

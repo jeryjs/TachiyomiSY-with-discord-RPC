@@ -11,6 +11,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.ProducerScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.first
@@ -21,6 +22,7 @@ import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.util.Base64
@@ -206,15 +208,25 @@ class PageTranslator(
         // P7b: one job per page. A page already in flight (prefetch, another holder) is followed, not re-sent.
         val k = key.chapterId to key.pageIndex
         val shown = visible.first()
-        var created = false
-        val owned = inflight.computeIfAbsent(k) {
-            created = true
-            Job(key, bytes, shown).also { it.claimed.set(true) }
+        var mine: Job? = null
+        var tries = 0
+        while (mine == null) {
+            var created = false
+            val j = inflight.computeIfAbsent(k) {
+                created = true
+                Job(key, bytes, shown).also { it.claimed.set(true) }
+            }
+            // P7c: a prefetch no worker has picked up yet is taken over here (no wait behind busy workers)
+            if (created || j.claimed.compareAndSet(false, true)) {
+                mine = j
+            } else if (attach(j, shown, ms, last = ++tries >= MAX_ATTACH)) {
+                return@channelFlow
+            } else {
+                // P7c: the owner was cancelled or stalled: drop it and run our own job
+                inflight.remove(k, j)
+            }
         }
-        if (!created) {
-            attach(owned, shown, ms)
-            return@channelFlow
-        }
+        val owned = mine
         var result: PageTranslation? = null
         fun own(r: PageTranslation): StreamUpdate {
             result = r
@@ -242,11 +254,7 @@ class PageTranslator(
             }
             if (!shown) {
                 // Wait (no polling delay: long-poll) until the page becomes current or the job ends.
-                val ended = async {
-                    var s = st
-                    while (!s.isTerminal) s = cl.jobState(s.id, WAIT_S)
-                    s
-                }
+                val ended = async { poll(cl, st, p) { jobId = it } }
                 val becameVisible = async { visible.first { it } }
                 val end = select {
                     ended.onAwait { it }
@@ -262,7 +270,9 @@ class PageTranslator(
                 ended.cancel()
                 trace(tag + "visible ms=" + ms())
             }
-            cl.events(st.id, inlineLimit()).collect { ev ->
+            // P7c: a restarted server forgot the job -> submit again once (same sha/options) and keep streaming
+            val resubmit: suspend () -> String = { cl.submit(p.sha, { p.upload }, p.request, confidentPut = false).id.also { jobId = it } }
+            cl.events(st.id, inlineLimit(), resubmit).collect { ev ->
                 when (ev) {
                     is SumiStreamEvent.Snapshot -> {
                         val s = ev.snapshot
@@ -288,11 +298,11 @@ class PageTranslator(
                     is SumiStreamEvent.Done -> {
                         terminal = true
                         trace(tag + "sse-done ms=" + ms())
-                        send(own(finish(cl, key, p, st.id, "done", ev.result, null, ms, down)))
+                        send(own(finish(cl, key, p, jobId ?: st.id, "done", ev.result, null, ms, down)))
                     }
                     is SumiStreamEvent.Failed -> {
                         terminal = true
-                        send(own(finish(cl, key, p, st.id, "failed", null, ev.error, ms)))
+                        send(own(finish(cl, key, p, jobId ?: st.id, "failed", null, ev.error, ms)))
                     }
                 }
             }
@@ -316,15 +326,25 @@ class PageTranslator(
      * P7b: [j] is already in flight (background prefetch or another holder): promote it when shown and
      * follow its server job over SSE (the server dedupes by job id and promotes on attach). The result is
      * downloaded once, by the owner; this never submits, uploads, downloads or cancels.
+     * P7c: returns false (caller runs its own job) when the owner was cancelled or makes no progress for
+     * [OWNER_STALL_MS]; on the [last] attempt it waits like before and always returns true.
      */
-    private suspend fun ProducerScope<StreamUpdate>.attach(j: Job, shown: Boolean, ms: () -> Long) {
+    private suspend fun ProducerScope<StreamUpdate>.attach(j: Job, shown: Boolean, ms: () -> Long, last: Boolean): Boolean {
         val tag = "p=" + j.key.pageIndex + " "
+        val stall = if (last) Long.MAX_VALUE else OWNER_STALL_MS
         if (shown) promote(j)
         trace(tag + "attach ms=" + ms() + " sent=" + j.submitted.isCompleted)
-        val sub = select {
-            j.submitted.onAwait { it }
-            j.out.onAwait { null }
+        withTimeoutOrNull(stall) {
+            select {
+                j.submitted.onAwait { }
+                j.out.onAwait { }
+            }
         }
+        if (!j.submitted.isCompleted && !j.out.isCompleted) {
+            trace(tag + "attach owner-stall (not submitted) ms=" + ms())
+            return false
+        }
+        val sub = if (j.out.isCompleted) null else j.submitted.await()
         if (sub != null) {
             val (cl, id) = sub
             try {
@@ -357,8 +377,46 @@ class PageTranslator(
                 trace(tag + "attach-stream " + e.failure.code + " (owner decides)")
             }
         }
-        send(toUpdate(j.out.await()))
+        val r = withTimeoutOrNull(stall) { j.out.await() }
+        if (r == null) {
+            trace(tag + "attach owner-stall (no result) ms=" + ms())
+            return false
+        }
+        if (!last && r is PageTranslation.Failed && r.failure.code == "cancelled") {
+            trace(tag + "attach owner-cancelled ms=" + ms())
+            return false
+        }
+        send(toUpdate(r))
         trace(tag + "attach-done ms=" + ms())
+        return true
+    }
+
+    /**
+     * P7c: long-poll until terminal, surviving a server restart: backoff on unreachable/timeout, and one
+     * resubmit (same sha/options) when the server no longer knows the job. [onId] gets a new job id.
+     */
+    private suspend fun poll(c: SumiJobClient, first: SumiJobState, p: Prepared, onId: (String) -> Unit = {}): SumiJobState {
+        var s = first
+        var drops = 0
+        var resubmitted = false
+        while (!s.isTerminal) {
+            s = try {
+                c.jobState(s.id, WAIT_S).also { drops = 0 }
+            } catch (e: SumiException) {
+                when {
+                    e.failure.code == "not_found" && !resubmitted -> {
+                        resubmitted = true
+                        c.submit(p.sha, { p.upload }, p.request, confidentPut = false).also { onId(it.id) }
+                    }
+                    e.failure.code in POLL_RETRY && ++drops <= POLL_MAX_RETRIES -> {
+                        delay(minOf(POLL_BASE_MS shl (drops - 1), POLL_MAX_MS))
+                        s
+                    }
+                    else -> throw e
+                }
+            }
+        }
+        return s
     }
 
     private fun failed(key: PageKey, f: SumiFailure) =
@@ -484,7 +542,7 @@ class PageTranslator(
             // Nothing of this chapter translated yet -> server almost surely lacks the page: confident PUT.
             var st = c.submit(p.sha, { p.upload }, p.request, confidentPut = !cache.knowsSource(key.chapterId, p.sha))
             j.submitted.complete(c to st.id)
-            while (!st.isTerminal) st = c.jobState(st.id, WAIT_S)
+            st = poll(c, st, p)
             finish(c, key, p, st.id, st.state, st.result, st.error, ms)
         } catch (e: CancellationException) {
             throw e
@@ -495,6 +553,14 @@ class PageTranslator(
 
     companion object {
         private const val WAIT_S = 30
+
+        /** P7c: an attached waiter gives up on an owner without progress after this long. */
+        internal var OWNER_STALL_MS = 30_000L
+        private const val MAX_ATTACH = 2
+        private val POLL_RETRY = setOf("unreachable", "timeout")
+        private const val POLL_MAX_RETRIES = 6
+        private const val POLL_BASE_MS = 500L
+        private const val POLL_MAX_MS = 4_000L
         private const val RECENT = 6
         private const val DEFAULT_INLINE_BYTES = 256L * 1024
     }

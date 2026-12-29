@@ -72,7 +72,7 @@ open class Pager(
      */
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         val handled = super.dispatchTouchEvent(ev)
-        if (isGestureDetectorEnabled) {
+        if (isGestureDetectorEnabled /* Sumi --> */ && !eu.kanade.tachiyomi.translation.TranslationMarkView.ownsTouch(ev) /* Sumi <-- */) {
             gestureDetector.onTouchEvent(ev)
         }
         return handled

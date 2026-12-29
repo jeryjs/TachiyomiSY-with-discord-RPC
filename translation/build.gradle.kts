@@ -39,6 +39,7 @@ dependencies {
     implementation(libs.bundles.serialization)
     implementation(libs.bundles.okhttp)
     implementation(libs.androidx.work)
+    implementation(libs.unifile)
 
     implementation(libs.metro.runtime)
     implementation(libs.injekt)

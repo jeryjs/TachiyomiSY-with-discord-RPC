@@ -1,0 +1,152 @@
+package eu.kanade.tachiyomi.translation
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import java.security.MessageDigest
+
+/** Protocol v1 job models (docs/PROTOCOL.md "POST /v1/jobs", "Job state"). */
+@Serializable
+data class SumiPosition(
+    val series: String,
+    val chapter: Double,
+    @SerialName("chapter_key") val chapterKey: String,
+    val page: Int,
+)
+
+@Serializable
+data class SumiJobContext(
+    val position: SumiPosition? = null,
+    val depth: Int? = null,
+    val client: String? = null,
+    @SerialName("source_id") val sourceId: String? = null,
+    val manga: String? = null,
+)
+
+@Serializable
+data class SumiImageRef(val sha256: String)
+
+@Serializable
+data class SumiJobOptions(
+    @SerialName("source_lang") val sourceLang: String? = null,
+    @SerialName("target_lang") val targetLang: String? = null,
+    val format: String? = null,
+    val quality: Int? = null,
+)
+
+@Serializable
+data class SumiJobRequest(
+    val image: SumiImageRef,
+    val options: SumiJobOptions = SumiJobOptions(),
+    val context: SumiJobContext? = null,
+    val priority: String? = null,
+    val force: Boolean = false,
+)
+
+@Serializable
+data class SumiJobState(
+    val id: String,
+    val state: String,
+    val stage: String? = null,
+    @SerialName("queue_position") val queuePosition: Int? = null,
+    val result: String? = null,
+    val error: SumiError? = null,
+) {
+    val isTerminal: Boolean get() = state in TERMINAL
+
+    companion object {
+        val TERMINAL = setOf("done", "failed", "cancelled")
+    }
+}
+
+/** D19 position keys, computed on the phone. */
+object SumiPositionKeys {
+    fun sha256Hex(bytes: ByteArray): String =
+        MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+
+    fun series(sourceId: Long, mangaUrl: String): String =
+        sha256Hex("$sourceId\n$mangaUrl".toByteArray(Charsets.UTF_8))
+
+    fun chapterKey(chapterUrl: String): String = sha256Hex(chapterUrl.toByteArray(Charsets.UTF_8))
+
+    fun position(sourceId: Long, mangaUrl: String, chapterUrl: String, chapterNumber: Double, pageIndex: Int) =
+        SumiPosition(
+            series = series(sourceId, mangaUrl),
+            chapter = if (chapterNumber.isFinite() && chapterNumber >= 0) chapterNumber else -1.0,
+            chapterKey = chapterKey(chapterUrl),
+            page = pageIndex,
+        )
+}
+
+/** D9 auto rule: send the original unless a re-encode at the shared format/quality is smaller. */
+object UploadRule {
+    fun interface Encoder {
+        /** Returns the re-encoded bytes, or null when the image can't be decoded/encoded. */
+        fun encode(original: ByteArray, format: String, quality: Int): ByteArray?
+    }
+
+    data class Choice(val bytes: ByteArray, val reencoded: Boolean)
+
+    fun choose(original: ByteArray, format: String, quality: Int, encoder: Encoder): Choice {
+        val re = runCatching { encoder.encode(original, format, quality) }.getOrNull()
+        return if (re != null && re.isNotEmpty() && re.size < original.size) {
+            Choice(re, true)
+        } else {
+            Choice(original, false)
+        }
+    }
+}
+
+/** Client-side view of a failure, mapped from the protocol error table. */
+data class SumiFailure(
+    val code: String,
+    val message: String,
+    val stage: String? = null,
+    val retryable: Boolean = false,
+    val httpStatus: Int? = null,
+    val requestId: String? = null,
+    val retryAfterSeconds: Long? = null,
+) {
+    /** D8: deterministic server-fetch failures blacklist the source; network errors never do. */
+    val blacklistsSource: Boolean get() = code == "fetch_forbidden" || code == "fetch_bad_image"
+}
+
+object SumiErrorMapper {
+    private val RETRYABLE = setOf("blob_missing", "hash_mismatch", "fetch_timeout", "busy", "cancelled", "internal")
+
+    fun fromError(error: SumiError, httpStatus: Int? = null, retryAfter: Long? = null) = SumiFailure(
+        code = error.code,
+        message = error.message.ifBlank { error.code.replace('_', ' ') },
+        stage = error.stage,
+        retryable = error.retryable || error.code in RETRYABLE,
+        httpStatus = httpStatus,
+        requestId = error.requestId,
+        retryAfterSeconds = retryAfter,
+    )
+
+    fun fromHttp(status: Int, error: SumiError?, requestId: String?, retryAfter: Long?): SumiFailure {
+        if (error != null && error.code.isNotBlank()) {
+            return fromError(error, status, retryAfter).let { if (it.requestId == null) it.copy(requestId = requestId) else it }
+        }
+        val code = when (status) {
+            401 -> "unauthorized"
+            400 -> "bad_request"
+            404 -> "not_found"
+            409 -> "blob_missing"
+            413 -> "too_large"
+            415 -> "unsupported_image"
+            503 -> "busy"
+            500 -> "internal"
+            else -> "http_$status"
+        }
+        return SumiFailure(
+            code = code,
+            message = "Server returned HTTP $status",
+            retryable = code in RETRYABLE || status >= 500 || status == 429,
+            httpStatus = status,
+            requestId = requestId,
+            retryAfterSeconds = retryAfter,
+        )
+    }
+}
+
+class SumiException(val failure: SumiFailure) : Exception("${failure.code}: ${failure.message}")

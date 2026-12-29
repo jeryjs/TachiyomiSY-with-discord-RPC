@@ -149,13 +149,17 @@ object SumiReader {
         if (manga != null) rt.decideManga(manga, vm.state.value.source?.lang, vm.manga?.id ?: manga.id)
         if (!rt.wantsTranslation(key)) return original.also { overlay?.stop() }
         val t0 = System.nanoTime()
-        rt.cachedStream(key)?.let { open ->
+        // P7b: cache lookups touch SAF (binder calls): off the main thread, webtoon binds run on Main
+        withContext(Dispatchers.IO) { rt.cachedStream(key) }?.let { open ->
             overlay?.keep(key)
             log(key, "cache", t0)
             return open
         }
-        val bytes = withContext(Dispatchers.IO) { original().use { it.readBytes() } }
-        if (ImageUtil.isAnimatedAndSupported(Buffer().write(bytes))) return original.also { overlay?.stop() }
+        val (bytes, animated) = withContext(Dispatchers.IO) {
+            val b = original().use { it.readBytes() }
+            b to ImageUtil.isAnimatedAndSupported(Buffer().write(b))
+        }
+        if (animated) return original.also { overlay?.stop() }
         if (overlay != null && rt.prefs.stream.get()) {
             pagerCrops[overlay]?.let { box -> trackCrop(vm, box, overlay, bytes) }
             overlay.start(key, rt.prefs.debugBoxes.get(), { rt.translator.stream(key, rt.visibleFlow(key)) { bytes } }) { rt.refresh(key) }

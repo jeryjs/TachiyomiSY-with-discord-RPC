@@ -163,8 +163,8 @@ class ReaderTranslation(
     /** Background prefetch; failures are not recorded (the visible request retries). */
     fun prefetch(key: PageKey, original: () -> ByteArray) {
         if (!wantsTranslation(key) || failures.containsKey(key.chapterId to key.pageIndex)) return
-        if (translator.cached(key) != null) return
-        scope.launch { translator.translate(key, visibleNow = false, bytes = original) }
+        // P7b: the cache check reads storage (SAF): never on the main thread. translate() joins a page in flight.
+        scope.launch { if (translator.cached(key) == null) translator.translate(key, visibleNow = false, bytes = original) }
     }
 
     /** P5: a streamed page finished (result cached): re-render it, which swaps in the final image. */

@@ -315,10 +315,10 @@ class WebtoonPageHolder(
         }
 
         errorLayout?.errorMessage?.text = with(context) { error?.formattedMessage }
+            ?: context.stringResource(MR.strings.decode_image_error)
         // Sumi -->
         errorLayout?.root?.let { SumiReader.bindError(it, viewer.activity.viewModel, error) }
         // Sumi <--
-            ?: context.stringResource(MR.strings.decode_image_error)
 
         return errorLayout!!
     }

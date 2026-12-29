@@ -10,6 +10,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.ProducerScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.first
@@ -81,12 +82,19 @@ class PageTranslator(
     private val encoder: UploadRule.Encoder = AndroidEncoder,
     private val clientFactory: (String, String) -> SumiJobClient = { e, t -> SumiJobClient(e, t) },
     parallel: Int = 2,
-    private val patchDecoder: (ByteArray) -> Bitmap? = { BitmapFactory.decodeByteArray(it, 0, it.size) },
+    // P7b: prepareToDraw starts the GPU upload off the main thread (no upload stall on first draw)
+    private val patchDecoder: (ByteArray) -> Bitmap? = { BitmapFactory.decodeByteArray(it, 0, it.size)?.apply { prepareToDraw() } },
     /** P7 phase timestamps (logcat in the app, no-op in tests). */
     private val trace: (String) -> Unit = {},
+    /** Image size of the upload (Android decoder in the app, injectable for JVM tests). */
+    private val bounds: (ByteArray) -> Pair<Int, Int> = ::androidBounds,
 ) {
+    /** One page in flight, shared by the reader stream, prefetches and one-shot requests (P7b dedupe). */
     private class Job(val key: PageKey, val bytes: () -> ByteArray, visible: Boolean) {
         val out = CompletableDeferred<PageTranslation>()
+
+        /** The server job once submitted: a later stream attaches to it instead of submitting again. */
+        val submitted = CompletableDeferred<Pair<SumiJobClient, String>>()
         val claimed = AtomicBoolean(false)
 
         @Volatile var visible = visible
@@ -124,7 +132,7 @@ class PageTranslator(
                     }
                     if (!j.claimed.compareAndSet(false, true)) continue
                     val r = try {
-                        execute(j.key, j.bytes, if (j.visible) "stream" else "background")
+                        execute(j, if (j.visible) "stream" else "background")
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Throwable) {
@@ -195,13 +203,29 @@ class PageTranslator(
             send(StreamUpdate.Done(true, ms()))
             return@channelFlow
         }
+        // P7b: one job per page. A page already in flight (prefetch, another holder) is followed, not re-sent.
+        val k = key.chapterId to key.pageIndex
+        val shown = visible.first()
+        var created = false
+        val owned = inflight.computeIfAbsent(k) {
+            created = true
+            Job(key, bytes, shown).also { it.claimed.set(true) }
+        }
+        if (!created) {
+            attach(owned, shown, ms)
+            return@channelFlow
+        }
+        var result: PageTranslation? = null
+        fun own(r: PageTranslation): StreamUpdate {
+            result = r
+            return toUpdate(r)
+        }
         var c: SumiJobClient? = null
         var jobId: String? = null
         var terminal = false
         val tag = "p=" + key.pageIndex + " "
         try {
             // P7: a neighbour page (not current) runs as background so it never starves the visible one
-            val shown = visible.first()
             val p = prepare(key, bytes, if (shown) "stream" else "background")
             trace(tag + "prepare ms=" + ms() + " bytes=" + p.upload.size)
             val cl = client().also { c = it }
@@ -209,10 +233,11 @@ class PageTranslator(
             val down: (Float) -> Unit = { trySend(StreamUpdate.Transfer(false, it)) }
             val st = cl.submit(p.sha, { p.upload }, p.request, confidentPut = !cache.knowsSource(key.chapterId, p.sha), onUpload = up)
             jobId = st.id
+            owned.submitted.complete(cl to st.id)
             trace(tag + "submitted ms=" + ms() + " state=" + st.state)
             if (st.isTerminal) {
                 terminal = true
-                send(toUpdate(finish(cl, key, p, st.id, st.state, st.result, st.error, ms, down)))
+                send(own(finish(cl, key, p, st.id, st.state, st.result, st.error, ms, down)))
                 return@channelFlow
             }
             if (!shown) {
@@ -231,7 +256,7 @@ class PageTranslator(
                     becameVisible.cancel()
                     terminal = true
                     trace(tag + "background-done ms=" + ms())
-                    send(toUpdate(finish(cl, key, p, end.id, end.state, end.result, end.error, ms, down)))
+                    send(own(finish(cl, key, p, end.id, end.state, end.result, end.error, ms, down)))
                     return@channelFlow
                 }
                 ended.cancel()
@@ -263,27 +288,78 @@ class PageTranslator(
                     is SumiStreamEvent.Done -> {
                         terminal = true
                         trace(tag + "sse-done ms=" + ms())
-                        send(toUpdate(finish(cl, key, p, st.id, "done", ev.result, null, ms, down)))
+                        send(own(finish(cl, key, p, st.id, "done", ev.result, null, ms, down)))
                     }
                     is SumiStreamEvent.Failed -> {
                         terminal = true
-                        send(toUpdate(finish(cl, key, p, st.id, "failed", null, ev.error, ms)))
+                        send(own(finish(cl, key, p, st.id, "failed", null, ev.error, ms)))
                     }
                 }
             }
             if (!terminal) {
-                send(failed(key, SumiFailure("unreachable", "Stream ended before the page finished", retryable = true)))
+                send(own(PageTranslation.Failed(SumiFailure("unreachable", "Stream ended before the page finished", retryable = true), key, System.currentTimeMillis())))
             }
         } catch (e: CancellationException) {
             throw e
         } catch (e: SumiException) {
-            send(failed(key, e.failure))
+            send(own(PageTranslation.Failed(e.failure, key, System.currentTimeMillis())))
         } finally {
             val id = jobId
             val cl = c
             if (id != null && cl != null && !terminal) withContext(NonCancellable) { cl.cancelJob(id) }
+            owned.out.complete(result ?: PageTranslation.Failed(SumiFailure("cancelled", "Cancelled"), key, System.currentTimeMillis()))
+            inflight.remove(k, owned)
         }
     }.flowOn(Dispatchers.IO)
+
+    /**
+     * P7b: [j] is already in flight (background prefetch or another holder): promote it when shown and
+     * follow its server job over SSE (the server dedupes by job id and promotes on attach). The result is
+     * downloaded once, by the owner; this never submits, uploads, downloads or cancels.
+     */
+    private suspend fun ProducerScope<StreamUpdate>.attach(j: Job, shown: Boolean, ms: () -> Long) {
+        val tag = "p=" + j.key.pageIndex + " "
+        if (shown) promote(j)
+        trace(tag + "attach ms=" + ms() + " sent=" + j.submitted.isCompleted)
+        val sub = select {
+            j.submitted.onAwait { it }
+            j.out.onAwait { null }
+        }
+        if (sub != null) {
+            val (cl, id) = sub
+            try {
+                cl.events(id, inlineLimit()).collect { ev ->
+                    when (ev) {
+                        is SumiStreamEvent.Snapshot -> {
+                            val s = ev.snapshot
+                            val size = s.size?.takeIf { it.size == 2 && it[0] > 0 && it[1] > 0 } ?: return@collect
+                            send(
+                                StreamUpdate.Snapshot(
+                                    width = size[0],
+                                    height = size[1],
+                                    stage = s.stage,
+                                    queuePosition = s.queuePosition,
+                                    blocks = s.blocks,
+                                    patches = s.patches.sortedBy { it.seq }.mapNotNull { decode(cl, it) },
+                                ),
+                            )
+                        }
+                        is SumiStreamEvent.Stage -> send(StreamUpdate.Stage(ev.stage, ev.queuePosition))
+                        is SumiStreamEvent.Blocks -> send(StreamUpdate.Blocks(ev.blocks))
+                        is SumiStreamEvent.Patch -> decode(cl, ev.patch)?.let { send(StreamUpdate.Patch(it)) }
+                        // The owner long-polls the same job and downloads the result once
+                        is SumiStreamEvent.Done, is SumiStreamEvent.Failed -> Unit
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: SumiException) {
+                trace(tag + "attach-stream " + e.failure.code + " (owner decides)")
+            }
+        }
+        send(toUpdate(j.out.await()))
+        trace(tag + "attach-done ms=" + ms())
+    }
 
     private fun failed(key: PageKey, f: SumiFailure) =
         StreamUpdate.Failed(PageTranslation.Failed(f, key, System.currentTimeMillis()))
@@ -361,9 +437,8 @@ class PageTranslator(
             ),
             priority = priority,
         )
-        val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeByteArray(upload, 0, upload.size, o)
-        return Prepared(sha, upload, fmt, optionsKey(), o.outWidth.coerceAtLeast(0), o.outHeight.coerceAtLeast(0), req)
+        val (w, h) = bounds(upload)
+        return Prepared(sha, upload, fmt, optionsKey(), w, h, req)
     }
 
     private suspend fun finish(
@@ -397,7 +472,9 @@ class PageTranslator(
         return PageTranslation.Done({ result.inputStream() }, false, millis())
     }
 
-    private suspend fun execute(key: PageKey, bytes: () -> ByteArray, priority: String): PageTranslation {
+    private suspend fun execute(j: Job, priority: String): PageTranslation {
+        val key = j.key
+        val bytes = j.bytes
         val started = System.nanoTime()
         val ms = { (System.nanoTime() - started) / 1_000_000 }
         cached(key)?.let { return PageTranslation.Done(it, true, ms()) }
@@ -406,6 +483,7 @@ class PageTranslator(
             val c = client()
             // Nothing of this chapter translated yet -> server almost surely lacks the page: confident PUT.
             var st = c.submit(p.sha, { p.upload }, p.request, confidentPut = !cache.knowsSource(key.chapterId, p.sha))
+            j.submitted.complete(c to st.id)
             while (!st.isTerminal) st = c.jobState(st.id, WAIT_S)
             finish(c, key, p, st.id, st.state, st.result, st.error, ms)
         } catch (e: CancellationException) {
@@ -420,6 +498,12 @@ class PageTranslator(
         private const val RECENT = 6
         private const val DEFAULT_INLINE_BYTES = 256L * 1024
     }
+}
+
+private fun androidBounds(bytes: ByteArray): Pair<Int, Int> {
+    val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, o)
+    return o.outWidth.coerceAtLeast(0) to o.outHeight.coerceAtLeast(0)
 }
 
 /** Re-encodes with Android's codecs; null for undecodable input. */

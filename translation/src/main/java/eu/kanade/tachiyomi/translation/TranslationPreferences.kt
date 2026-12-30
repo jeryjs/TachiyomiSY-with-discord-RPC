@@ -78,6 +78,13 @@ class TranslationPreferences(
     val afterTranslating: Preference<AfterTranslating> =
         preferenceStore.getEnum("pref_translation_after_translating", AfterTranslating.KEEP_ORIGINAL)
 
+    /** Online translation cache cap in MB (LRU by chapter); downloaded translations are not counted. */
+    val cacheSizeMb: Preference<Int> = preferenceStore.getInt("pref_translation_cache_size", 300)
+
+    /** One-time note shown when a browse "Add to Auto-Translate" narrows an empty list to one source. */
+    val narrowNoteShown: Preference<Boolean> =
+        preferenceStore.getBoolean(Preference.privateKey("pref_translation_narrow_note_shown"), false)
+
     /** source ids whose images the server must not fetch (deterministic fetch failures). */
     val serverFetchBlacklist: Preference<Set<String>> =
         preferenceStore.getStringSet("pref_translation_fetch_blacklist", emptySet())

@@ -764,5 +764,12 @@ When this option is disabled, the gestures still work the same way, but those in
     <string name="translation_notification_translating">Translating chapters</string>
     <string name="translation_prefetch_pages">Prefetch-translate pages ahead</string>
     <string name="translation_prefetch_next_chapter">Also prefetch-translate next chapter</string>
+    <string name="translation_storage">Storage</string>
+    <string name="translation_cache_size">Translation cache size (MB)</string>
+    <string name="translation_clear_cache">Clear translation cache</string>
+    <string name="translation_cache_summary">Pages translated while reading online. Downloaded chapters keep their translations next to the downloads until the chapter is deleted.</string>
+    <string name="translation_add_auto_translate">Add to Auto-Translate</string>
+    <string name="translation_remove_auto_translate">Remove from Auto-Translate</string>
+    <string name="translation_narrow_note">Only %1$s auto-translates now; other sources no longer do. Remove it to auto-translate every source again.</string>
     <string name="translation_prefetch_next_chapter_summary">Continues into the next chapter once the reader has loaded it. Never delays the page you are reading.</string>
 </resources>

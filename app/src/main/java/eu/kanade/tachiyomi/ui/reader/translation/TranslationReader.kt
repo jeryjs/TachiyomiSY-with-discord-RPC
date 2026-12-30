@@ -20,6 +20,7 @@ import eu.kanade.tachiyomi.translation.TranslationPageException
 import eu.kanade.tachiyomi.translation.TranslationErrorDetails
 import eu.kanade.tachiyomi.translation.TranslationOverlayView
 import eu.kanade.tachiyomi.ui.reader.ReaderViewModel
+import eu.kanade.tachiyomi.ui.reader.loader.DownloadPageLoader
 import eu.kanade.tachiyomi.ui.reader.model.InsertPage
 import eu.kanade.tachiyomi.ui.reader.model.ReaderPage
 import eu.kanade.tachiyomi.ui.reader.viewer.ReaderPageImageView
@@ -67,7 +68,10 @@ object TranslationReader {
             chapterId = ch.id,
             mangaId = ch.mangaId,
             pageIndex = p.index,
-            online = rc.pageLoader?.isLocal != true,
+            path = when (rc.pageLoader) {
+                is DownloadPageLoader, is TranslatedPageLoader -> vm.readerTranslation.chapterPath(ch.mangaId, ch)
+                else -> null
+            },
             sourceId = manga.source,
             mangaUrl = manga.url,
             chapterUrl = ch.url,
@@ -149,8 +153,8 @@ object TranslationReader {
     ): () -> InputStream {
         val rt = vm.readerTranslation
         if (!rt.enabled) return original.also { overlay?.stop() }
-        val key = key(vm, page) ?: return original.also { overlay?.stop() }
         decide(vm, page)
+        val key = key(vm, page) ?: return original.also { overlay?.stop() }
         if (!rt.wantsTranslation(key)) return original.also { overlay?.stop() }
         val t0 = System.nanoTime()
         // cache lookups touch SAF (binder calls): off the main thread, webtoon binds run on Main

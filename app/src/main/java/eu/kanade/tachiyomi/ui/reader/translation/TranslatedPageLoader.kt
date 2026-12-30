@@ -24,11 +24,11 @@ internal class TranslatedPageLoader(private val files: List<UniFile>) : PageLoad
     override suspend fun loadPage(page: ReaderPage) = Unit
 
     companion object {
-        fun forChapter(context: Context, chapter: ReaderChapter): PageLoader? {
-            val storage = context.metroGraph<TranslationGraph>().translationStorage
+        suspend fun forChapter(context: Context, chapter: ReaderChapter): PageLoader? {
+            val graph = context.metroGraph<TranslationGraph>()
             val id = chapter.chapter.id
-            if (!storage.isOriginalDeleted(id)) return null
-            return storage.cache.pages(id).takeIf { it.isNotEmpty() }?.let(::TranslatedPageLoader)
+            if (!graph.translationStorage.isOriginalDeleted(id)) return null
+            return graph.backgroundTranslation.storedPages(id).takeIf { it.isNotEmpty() }?.let(::TranslatedPageLoader)
         }
     }
 }

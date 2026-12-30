@@ -30,6 +30,10 @@ class TranslationQueueTest {
             DownloadedChapters.Opened(manga, chapter(chapterId), "ja", List(3) { { ByteArrayInputStream(byteArrayOf(1)) } })
         }
 
+        override suspend fun mangaPath(manga: Manga) = listOf("S (JA).translation", "M")
+
+        override fun chapterDirName(chapter: Chapter) = "C" + chapter.id
+
         override suspend fun deleteOriginal(mangaId: Long, chapterId: Long): Boolean {
             deletedOriginals += chapterId
             return true

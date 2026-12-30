@@ -9,6 +9,7 @@ import dev.zacsweers.metro.SingleIn
 import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.data.download.DownloadProvider
 import eu.kanade.tachiyomi.translation.DownloadedChapters
+import eu.kanade.tachiyomi.translation.TranslationCache
 import eu.kanade.tachiyomi.translation.TranslationStorage
 import eu.kanade.tachiyomi.util.lang.compareToCaseInsensitiveNaturalOrder
 import eu.kanade.tachiyomi.util.storage.CbzCrypto
@@ -78,6 +79,15 @@ class TranslationDownloadedChapters(
             DownloadedChapters.Opened(manga, chapter, lang, files.map { f -> { f.openInputStream() } })
         }
     }
+
+    /** DownloadProvider's own names, so the tree mirrors downloads/<Source>/<Manga>/<Chapter>. */
+    override suspend fun mangaPath(manga: tachiyomi.domain.manga.model.Manga): List<String> = listOf(
+        provider.getSourceDirName(sourceManager.getOrStub(manga.source)) + TranslationCache.SOURCE_SUFFIX,
+        provider.getMangaDirName(manga.ogTitle),
+    )
+
+    override fun chapterDirName(chapter: tachiyomi.domain.chapter.model.Chapter): String =
+        provider.getChapterDirName(chapter.name, chapter.scanlator, chapter.url)
 
     /**
      * Through the app's own chapter delete, so "Delete original" honours the same rules as delete after

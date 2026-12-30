@@ -320,7 +320,7 @@ class DownloadManager(
                 .forEach { it.delete() }
             cache.removeChapters(filteredChapters, manga)
             // Sumi -->
-            backgroundTranslation.onChaptersDeleted(filteredChapters.map { it.id })
+            backgroundTranslation.onChaptersDeleted(manga, filteredChapters)
             // Sumi <--
 
             // Delete manga directory if empty
@@ -345,7 +345,7 @@ class DownloadManager(
             provider.findMangaDir(/* SY --> */ manga.ogTitle /* SY <-- */, source)?.delete()
             cache.removeManga(manga)
             // Sumi -->
-            backgroundTranslation.onMangaDeleted(manga.id)
+            backgroundTranslation.onMangaDeleted(manga)
             // Sumi <--
 
             // Delete source directory if empty
@@ -390,7 +390,7 @@ class DownloadManager(
                 mangaFolder.delete()
                 cache.removeManga(manga)
                 // Sumi -->
-                backgroundTranslation.onMangaDeleted(manga.id)
+                backgroundTranslation.onMangaDeleted(manga)
                 // Sumi <--
                 return cleaned
             }
@@ -408,7 +408,7 @@ class DownloadManager(
             cleaned += readChapterDirs.second.size
             cache.removeChapters(readChapters, manga)
             // Sumi -->
-            backgroundTranslation.onChaptersDeleted(readChapters.map { it.id })
+            backgroundTranslation.onChaptersDeleted(manga, readChapters)
             // Sumi <--
         }
 
@@ -453,6 +453,9 @@ class DownloadManager(
      * @param newSource the new source.
      */
     suspend fun renameSource(oldSource: Source, newSource: Source) = withContext(Dispatchers.IO) {
+        // Sumi -->
+        backgroundTranslation.onSourceRenamed(provider.getSourceDirName(oldSource), provider.getSourceDirName(newSource))
+        // Sumi <--
         val oldFolder = provider.findSourceDir(oldSource) ?: return@withContext
         val newName = provider.getSourceDirName(newSource)
 
@@ -479,6 +482,9 @@ class DownloadManager(
      * @param newTitle the new manga title.
      */
     suspend fun renameManga(manga: Manga, newTitle: String) = withContext(Dispatchers.IO) {
+        // Sumi -->
+        backgroundTranslation.onMangaRenamed(manga, newTitle)
+        // Sumi <--
         val source = sourceManager.getOrStub(manga.source)
         val oldFolder = provider.findMangaDir(/* SY --> */ manga.ogTitle /* SY <-- */, source) ?: return@withContext
         val newName = provider.getMangaDirName(newTitle)
@@ -514,6 +520,9 @@ class DownloadManager(
      */
     suspend fun renameChapter(source: Source, manga: Manga, oldChapter: Chapter, newChapter: Chapter) =
         withContext(Dispatchers.IO) {
+            // Sumi -->
+            backgroundTranslation.onChapterRenamed(manga, oldChapter, newChapter)
+            // Sumi <--
             val oldNames = provider.getValidChapterDirNames(oldChapter.name, oldChapter.scanlator, oldChapter.url)
             val mangaDir = provider.getMangaDir(/* SY --> */ manga.ogTitle /* SY <-- */, source).getOrElse { e ->
                 logcat(LogPriority.ERROR, e) {

@@ -88,12 +88,6 @@ class StorageManager(
         return baseDir?.createDirectory(LOGS_PATH)
     }
     // SY <--
-
-    // Sumi --> translated pages, keyed by chapter id
-    fun getTranslationsDirectory(): UniFile? {
-        return getChildDirectory(TRANSLATIONS_PATH)
-    }
-    // Sumi <--
 }
 
 private const val AUTOMATIC_BACKUPS_PATH = "autobackup"
@@ -103,7 +97,3 @@ private const val LOCAL_SOURCE_PATH = "local"
 // SY -->
 private const val LOGS_PATH = "logs"
 // SY <--
-
-// Sumi -->
-private const val TRANSLATIONS_PATH = "translations"
-// Sumi <--

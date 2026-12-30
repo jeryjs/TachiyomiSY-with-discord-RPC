@@ -249,6 +249,11 @@ fun SourceOptionsDialog(
                     )
                 }
                 // SY <--
+                // Sumi -->
+                if (!source.isLocal()) {
+                    eu.kanade.tachiyomi.translation.AutoTranslateSourceItem(source.id, source.visualName, onDismiss)
+                }
+                // Sumi <--
             }
         },
         onDismissRequest = onDismiss,

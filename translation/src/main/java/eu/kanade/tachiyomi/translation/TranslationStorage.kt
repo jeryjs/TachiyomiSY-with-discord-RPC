@@ -1,41 +1,37 @@
 package eu.kanade.tachiyomi.translation
 
 import android.content.Context
+import com.hippo.unifile.UniFile
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
-import eu.kanade.tachiyomi.util.storage.DiskUtil
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.preference.PreferenceStore
 import tachiyomi.domain.storage.service.StorageManager
+import java.io.File
 
 /**
- * Storage root `<base>/translations` and its delete paths (called from DownloadManager), plus the
- * Chapter states: fully translated chapters, chapters whose original was deleted, and chapters a
- * manual "Translate" asked for before they were downloaded. Small id sets in private prefs, so the
- * chapter list never scans storage.
+ * Translation stores (see [TranslationCache]): online pages in `<cacheDir>/translations`, downloaded ones
+ * mirrored in the downloads tree. Plus the chapter states: fully translated chapters, chapters whose original
+ * was deleted, and chapters a manual "Translate" asked for before they were downloaded. Small id sets in
+ * private prefs, so the chapter list never scans storage.
  */
 @Inject
 @SingleIn(AppScope::class)
 class TranslationStorage(
     storageManager: StorageManager,
     context: Context,
+    prefs: TranslationPreferences,
     preferenceStore: PreferenceStore,
 ) {
-    @Volatile
-    private var noMedia = false
-
-    val cache = TranslationCache({
-        storageManager.getTranslationsDirectory()?.also { dir ->
-            if (!noMedia) {
-                DiskUtil.createNoMediaFile(dir, context)
-                noMedia = true
-            }
-        }
-    })
+    val cache = TranslationCache(
+        onlineRoot = { UniFile.fromFile(File(context.cacheDir, TranslationCache.DIR).also { it.mkdirs() }) },
+        downloadsRoot = storageManager::getDownloadsDirectory,
+        onlineCapBytes = { prefs.cacheSizeMb.get() * 1024L * 1024L },
+    )
 
     private val translatedPref = preferenceStore.getStringSet(Preference.privateKey("pref_translation_translated"), emptySet())
     private val originalDeletedPref =
@@ -80,16 +76,21 @@ class TranslationStorage(
         true
     }
 
-    fun deleteChapters(chapterIds: Collection<Long>) {
-        if (chapterIds.isEmpty()) return
-        cache.deleteChapters(chapterIds)
-        forget(chapterIds.map(Long::toString).toSet())
+    fun deleteChapters(refs: Collection<ChapterRef>) {
+        if (refs.isEmpty()) return
+        cache.deleteChapters(refs)
+        forget(refs.mapTo(HashSet()) { it.chapterId.toString() })
     }
 
-    /** Every translation of [mangaId] except chapters whose original is being deleted right now. */
-    fun deleteManga(mangaId: Long) {
-        val keep = originalDeleteGuard.protectedIds()
-        cache.deleteManga(mangaId, keep)
+    /**
+     * Every translation of [mangaId] except chapters whose original is being deleted right now. While such a
+     * delete runs, the app's "delete the empty manga dir" step lands here too: then every translation-only
+     * chapter (original deleted earlier) is kept as well.
+     */
+    fun deleteManga(mangaId: Long, mangaPath: List<String>?) {
+        val protected = originalDeleteGuard.protectedIds()
+        val keep = if (protected.isEmpty()) protected else protected + ids(originalDeletedPref)
+        cache.deleteManga(mangaId, mangaPath, keep)
         val suffix = ":$mangaId"
         val keepIds = keep.mapTo(HashSet(), Long::toString)
         forget(

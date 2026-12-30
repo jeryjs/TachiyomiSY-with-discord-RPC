@@ -29,6 +29,8 @@ class ReaderTranslation(
     val prefs: TranslationPreferences,
     private val storage: TranslationStorage,
     private val policy: AutoTranslatePolicy,
+    /** Downloaded chapter dirs of the translation tree (keys of locally read chapters). */
+    val downloaded: DownloadedChapters,
 ) {
     sealed interface Display {
         data object Original : Display
@@ -51,6 +53,7 @@ class ReaderTranslation(
     private val mangaDefault = ConcurrentHashMap<Long, Boolean>()
     private val mangaLang = ConcurrentHashMap<Long, String>()
     private val pageOverride = ConcurrentHashMap<Pair<Long, Int>, Boolean>()
+    private val mangaPaths = ConcurrentHashMap<Long, List<String>>()
 
     /** Bumped when the per-manga mode changes: every page re-renders. */
     @Volatile
@@ -85,6 +88,7 @@ class ReaderTranslation(
 
     /** Reader default per manga = [AutoTranslatePolicy]; the reader toggle wins per chapter. */
     suspend fun decideManga(manga: tachiyomi.domain.manga.model.Manga, sourceLang: String?, modeMangaId: Long = manga.id) {
+        mangaPaths.getOrPut(manga.id) { downloaded.mangaPath(manga) }
         if (mangaDefault.containsKey(manga.id)) return
         val d = policy.decide(manga, sourceLang, modeMangaId)
         d.contentLang?.let { mangaLang.putIfAbsent(manga.id, it) }
@@ -101,6 +105,10 @@ class ReaderTranslation(
         epoch++
         _tick.update { it + 1 }
     }
+
+    /** Translation tree dir of a locally read chapter (known after [decideManga]). */
+    fun chapterPath(mangaId: Long, chapter: tachiyomi.domain.chapter.model.Chapter): List<String>? =
+        mangaPaths[mangaId]?.plus(downloaded.chapterDirName(chapter))
 
     /** Content language for `options.source_lang` (known after [decideManga]). */
     fun contentLang(mangaId: Long): String? = mangaLang[mangaId]

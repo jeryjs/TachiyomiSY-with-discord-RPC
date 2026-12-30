@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.translation
 
+import android.text.format.Formatter
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -36,6 +37,7 @@ import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -47,6 +49,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -58,7 +61,11 @@ import androidx.compose.ui.unit.sp
 import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
+import eu.kanade.tachiyomi.util.system.toast
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import mihon.core.metro.metroGraph
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredrounded.ArrowBack
 import mihon.icons.materialsymbols.rounded.Info
@@ -66,6 +73,7 @@ import mihon.icons.materialsymbols.rounded.KeyboardArrowDown
 import mihon.icons.materialsymbols.rounded.Search
 import mihon.icons.materialsymbols.roundedfilled.Visibility
 import mihon.icons.materialsymbols.roundedfilled.VisibilityOff
+import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.preference.PreferenceStore
 import tachiyomi.domain.source.service.SourceManager
@@ -345,9 +353,45 @@ object SettingsTranslationScreen : Screen {
                     )
                 }
                 item { GroupSpacer() }
+
+                // Storage
+                item { GroupHeader(stringResource(SYMR.strings.translation_storage)) }
+                item {
+                    SliderPreferenceRow(
+                        preference = preferences.cacheSizeMb,
+                        title = stringResource(SYMR.strings.translation_cache_size),
+                        valueRange = 50..2000 step 50,
+                    )
+                }
+                item { ClearCacheRow() }
+                item { InfoNote(stringResource(SYMR.strings.translation_cache_summary)) }
+                item { GroupSpacer() }
             }
         }
     }
+}
+
+/** "Clear translation cache" with the online cache's current size. */
+@Composable
+private fun ClearCacheRow() {
+    val context = LocalContext.current
+    val storage = remember { context.metroGraph<TranslationGraph>().translationStorage }
+    val scope = rememberCoroutineScope()
+    var version by remember { mutableIntStateOf(0) }
+    val used by produceState("-", version) {
+        value = withContext(Dispatchers.IO) { Formatter.formatFileSize(context, storage.cache.onlineSize()) }
+    }
+    PreferenceRow(
+        title = stringResource(SYMR.strings.translation_clear_cache),
+        subtitle = stringResource(MR.strings.used_cache, used),
+        onClick = {
+            scope.launch {
+                val n = withContext(Dispatchers.IO) { storage.cache.clearOnline() }
+                context.toast(context.stringResource(MR.strings.cache_deleted, n))
+                version++
+            }
+        },
+    )
 }
 
 /**

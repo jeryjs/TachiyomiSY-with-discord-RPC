@@ -51,7 +51,17 @@ interface DownloadedChapters {
 
     /** Deletes only the downloaded source pages (never translations); true if they are gone. */
     suspend fun deleteOriginal(mangaId: Long, chapterId: Long): Boolean
+
+    /** Translation tree dir of a manga: `<Source>.translation/<Manga>` (DownloadProvider names). */
+    suspend fun mangaPath(manga: Manga): List<String>
+
+    /** Chapter dir name inside [mangaPath]; always a folder, also when the download is a CBZ. */
+    fun chapterDirName(chapter: Chapter): String
 }
+
+/** `<Source>.translation/<Manga>/<Chapter>`, mirroring `downloads/<Source>/<Manga>/<Chapter>`. */
+suspend fun DownloadedChapters.chapterPath(manga: Manga, chapter: Chapter): List<String> =
+    mangaPath(manga) + chapterDirName(chapter)
 
 /**
  * Background queue, the translation twin of the downloader queue: ordered, persisted, one chapter at
@@ -187,12 +197,13 @@ class TranslationQueue(
         }
         try {
             val total = opened.pages.size
+            val path = chapters.chapterPath(opened.manga, opened.chapter)
             val done = AtomicInteger()
             setState(task.chapterId, QueuedTranslation.State.Running(0, total))
             val results = coroutineScope {
                 opened.pages.mapIndexed { i, open ->
                     async {
-                        val r = translatePage(key(opened, i)) { open().use { it.readBytes() } }
+                        val r = translatePage(key(opened, i, path)) { open().use { it.readBytes() } }
                         if (r is PageTranslation.Done) {
                             setState(task.chapterId, QueuedTranslation.State.Running(done.incrementAndGet(), total))
                         }
@@ -225,11 +236,11 @@ class TranslationQueue(
         }
     }
 
-    private fun key(o: DownloadedChapters.Opened, page: Int) = PageKey(
+    private fun key(o: DownloadedChapters.Opened, page: Int, path: List<String>) = PageKey(
         chapterId = o.chapter.id,
         mangaId = o.manga.id,
         pageIndex = page,
-        online = false,
+        path = path,
         sourceId = o.manga.source,
         mangaUrl = o.manga.url,
         chapterUrl = o.chapter.url,

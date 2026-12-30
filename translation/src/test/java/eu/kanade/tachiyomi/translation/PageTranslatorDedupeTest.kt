@@ -21,7 +21,7 @@ import java.util.concurrent.TimeUnit
 /** A visible stream must follow a page already in flight as a prefetch (one job, one upload, one download). */
 class PageTranslatorDedupeTest {
 
-    private val key = PageKey(1, 2, 0, online = true, sourceId = 3, mangaUrl = "/m", chapterUrl = "/c", chapterNumber = 1.0, sourceLang = "ja")
+    private val key = PageKey(1, 2, 0, path = null, sourceId = 3, mangaUrl = "/m", chapterUrl = "/c", chapterNumber = 1.0, sourceLang = "ja")
 
     @Test
     fun `stream attaches to an in-flight prefetch instead of submitting again`() = runBlocking {
@@ -59,7 +59,7 @@ class PageTranslatorDedupeTest {
         }
         val t = PageTranslator(
             prefs,
-            TranslationCache({ null }),
+            TranslationCache({ null }, { null }),
             encoder = { _, _, _ -> null },
             clientFactory = { e, tok -> SumiJobClient(e, tok, http) },
             bounds = { 10 to 10 },

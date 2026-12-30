@@ -34,14 +34,17 @@ data class PageKey(
     val chapterId: Long,
     val mangaId: Long,
     val pageIndex: Int,
-    val online: Boolean,
+    /** Downloaded chapter dir under the downloads root (DownloadProvider names); null = online cache. */
+    val path: List<String>?,
     val sourceId: Long,
     val mangaUrl: String,
     val chapterUrl: String,
     val chapterNumber: Double,
     /** Content language hint (manga metadata or source lang); resolved against /v1/info. */
     val sourceLang: String? = null,
-)
+) {
+    val ref: ChapterRef get() = ChapterRef(chapterId, mangaId, path)
+}
 
 sealed interface PageTranslation {
     /** [open] reads through the storage provider (SAF/SD card safe); never a raw File. */
@@ -152,8 +155,8 @@ class PageTranslator(
         synchronized(recent) { recent[key.chapterId to key.pageIndex] }?.takeIf { it.first == optionsKey() }?.let { (_, b) ->
             return { b.inputStream() }
         }
-        val e = cache.lookup(key.chapterId, key.pageIndex, optionsKey()) ?: return null
-        val f = cache.file(key.chapterId, e) ?: return null
+        val e = cache.lookup(key.ref, key.pageIndex, optionsKey()) ?: return null
+        val f = cache.file(key.ref, e) ?: return null
         return { f.openInputStream() }
     }
 
@@ -243,7 +246,7 @@ class PageTranslator(
             val cl = client().also { c = it }
             val up: (Float) -> Unit = { trySend(StreamUpdate.Transfer(true, it)) }
             val down: (Float) -> Unit = { trySend(StreamUpdate.Transfer(false, it)) }
-            val st = cl.submit(p.sha, { p.upload }, p.request, confidentPut = !cache.knowsSource(key.chapterId, p.sha), onUpload = up)
+            val st = cl.submit(p.sha, { p.upload }, p.request, confidentPut = !cache.knowsSource(key.ref, p.sha), onUpload = up)
             jobId = st.id
             owned.submitted.complete(cl to st.id)
             trace(tag + "submitted ms=" + ms() + " state=" + st.state)
@@ -524,7 +527,7 @@ class PageTranslator(
         trace("p=" + key.pageIndex + " result-get ms=" + (t2 - t) / 1_000_000 + " bytes=" + result.size)
         scope.launch {
             val w = System.nanoTime()
-            cache.put(key.chapterId, key.mangaId, key.online, entry, result)
+            cache.put(key.ref, entry, result)
             trace("p=" + key.pageIndex + " cache-write ms=" + (System.nanoTime() - w) / 1_000_000 + " (off the swap path)")
         }
         return PageTranslation.Done({ result.inputStream() }, false, millis())
@@ -540,7 +543,7 @@ class PageTranslator(
             val p = prepare(key, bytes, priority)
             val c = client()
             // Nothing of this chapter translated yet -> server almost surely lacks the page: confident PUT.
-            var st = c.submit(p.sha, { p.upload }, p.request, confidentPut = !cache.knowsSource(key.chapterId, p.sha))
+            var st = c.submit(p.sha, { p.upload }, p.request, confidentPut = !cache.knowsSource(key.ref, p.sha))
             j.submitted.complete(c to st.id)
             st = poll(c, st, p)
             finish(c, key, p, st.id, st.state, st.result, st.error, ms)

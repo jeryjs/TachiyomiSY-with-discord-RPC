@@ -1,11 +1,13 @@
 package eu.kanade.tachiyomi.translation
 
 import android.content.Context
+import com.hippo.unifile.UniFile
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -45,7 +47,7 @@ class BackgroundTranslation(
     private val downloadPreferences: DownloadPreferences,
     private val getManga: GetManga,
     private val getChapter: GetChapter,
-    chapters: DownloadedChapters,
+    private val chapters: DownloadedChapters,
     preferenceStore: PreferenceStore,
 ) {
     val queue = TranslationQueue(
@@ -110,23 +112,57 @@ class BackgroundTranslation(
         start()
     }
 
-    /** "Delete translation": queue entry, partial and finished pages. */
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    /** "Delete translation": queue entry, partial and finished pages (both stores). */
     fun deleteTranslations(chapterIds: Collection<Long>) {
         queue.remove(chapterIds)
-        storage.deleteChapters(chapterIds)
+        scope.launch { storage.deleteChapters(chapterIds.map { ref(it) ?: ChapterRef(it, -1) }) }
     }
 
-    /** DownloadManager hook: a deleted chapter loses its translation too. */
-    fun onChaptersDeleted(chapterIds: Collection<Long>) =
-        deleteTranslations(storage.originalDeleteGuard.deletable(chapterIds))
+    private suspend fun ref(chapterId: Long): ChapterRef? {
+        val chapter = getChapter.await(chapterId) ?: return null
+        val manga = getManga.await(chapter.mangaId) ?: return null
+        return ChapterRef(chapterId, manga.id, chapters.chapterPath(manga, chapter))
+    }
 
-    fun onMangaDeleted(mangaId: Long) {
+    /** Stored pages of a chapter whose original was deleted (reader). */
+    suspend fun storedPages(chapterId: Long): List<UniFile> = ref(chapterId)?.let(storage.cache::pages).orEmpty()
+
+    /** DownloadManager hook: a deleted chapter loses its translation too. */
+    suspend fun onChaptersDeleted(manga: Manga, deleted: List<Chapter>) {
+        val ids = storage.originalDeleteGuard.deletable(deleted.map { it.id }).toSet()
+        if (ids.isEmpty()) return
+        queue.remove(ids)
+        storage.deleteChapters(
+            deleted.filter { it.id in ids }.map { ChapterRef(it.id, manga.id, chapters.chapterPath(manga, it)) },
+        )
+    }
+
+    suspend fun onMangaDeleted(manga: Manga) {
         queue.remove(
             storage.originalDeleteGuard.deletable(
-                queue.queue.value.filter { it.task.mangaId == mangaId }.map { it.chapterId },
+                queue.queue.value.filter { it.task.mangaId == manga.id }.map { it.chapterId },
             ),
         )
-        storage.deleteManga(mangaId)
+        storage.deleteManga(manga.id, chapters.mangaPath(manga))
+    }
+
+    /** DownloadManager rename hooks: the translation tree follows the download tree. */
+    fun onSourceRenamed(oldDir: String, newDir: String) =
+        storage.cache.rename(emptyList(), oldDir + TranslationCache.SOURCE_SUFFIX, newDir + TranslationCache.SOURCE_SUFFIX)
+
+    suspend fun onMangaRenamed(manga: Manga, newTitle: String) {
+        val from = chapters.mangaPath(manga)
+        val to = chapters.mangaPath(manga.copy(ogTitle = newTitle))
+        storage.cache.rename(from.dropLast(1), from.last(), to.last())
+    }
+
+    /** A chapter renamed while only its translation exists is found later by id (index fallback). */
+    suspend fun onChapterRenamed(manga: Manga, old: Chapter, new: Chapter) {
+        val from = chapters.chapterPath(manga, old)
+        val to = chapters.chapterPath(manga, new)
+        storage.cache.rename(from.dropLast(1), from.last(), to.last())
     }
 
     fun chapterState(chapterId: Long): Flow<ChapterTranslationState> =

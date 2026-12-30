@@ -25,7 +25,7 @@ import java.util.concurrent.atomic.AtomicInteger
 /** Attached waiters never hang on a dead owner; a restarted server's forgotten job is resubmitted. */
 class PageTranslatorRecoveryTest {
 
-    private val key = PageKey(1, 2, 0, online = true, sourceId = 3, mangaUrl = "/m", chapterUrl = "/c", chapterNumber = 1.0, sourceLang = "ja")
+    private val key = PageKey(1, 2, 0, path = null, sourceId = 3, mangaUrl = "/m", chapterUrl = "/c", chapterNumber = 1.0, sourceLang = "ja")
     private val stall = PageTranslator.OWNER_STALL_MS
 
     @AfterEach
@@ -42,7 +42,7 @@ class PageTranslatorRecoveryTest {
             it.endpoint.set("http://example.test:1")
             it.token.set("t")
         },
-        TranslationCache({ null }),
+        TranslationCache({ null }, { null }),
         encoder = { _, _, _ -> null },
         clientFactory = { e, tok -> SumiJobClient(e, tok, OkHttpClient.Builder().addInterceptor(i).build()) },
         bounds = { 10 to 10 },

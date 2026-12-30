@@ -39,6 +39,6 @@ class OriginalDeleteGuardTest {
         assertTrue(marked.isEmpty())
         assertFalse(guard.deleteOriginal(2) { error("io") })
         assertTrue(marked.isEmpty())
-        assertTrue(guard.protectedIds().isEmpty())
+        assertEquals(listOf(1L, 2L), guard.deletable(listOf(1, 2)))
     }
 }

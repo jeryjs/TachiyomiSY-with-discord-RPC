@@ -13,8 +13,6 @@ import java.util.concurrent.ConcurrentHashMap
 class OriginalDeleteGuard(private val mark: (chapterId: Long, originalDeleted: Boolean) -> Unit) {
     private val protecting = ConcurrentHashMap.newKeySet<Long>()
 
-    fun protectedIds(): Set<Long> = protecting.toSet()
-
     /** Chapters whose translation the delete hook may remove. */
     fun deletable(chapterIds: Collection<Long>): List<Long> = chapterIds.filterNot(protecting::contains)
 

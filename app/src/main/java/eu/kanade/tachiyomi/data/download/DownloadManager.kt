@@ -325,7 +325,9 @@ class DownloadManager(
 
             // Delete manga directory if empty
             if (mangaDir?.listFiles()?.isEmpty() == true) {
-                deleteManga(manga, source, removeQueued = false)
+                // Sumi -->
+                deleteManga(manga, source, removeQueued = false, deleteTranslations = false)
+                // Sumi <--
             }
         }
     }
@@ -337,7 +339,15 @@ class DownloadManager(
      * @param source the source of the manga.
      * @param removeQueued whether to also remove queued downloads.
      */
-    suspend fun deleteManga(manga: Manga, source: Source, removeQueued: Boolean = true) {
+    suspend fun deleteManga(
+        manga: Manga,
+        source: Source,
+        removeQueued: Boolean = true,
+        // Sumi -->
+        // False when only the emptied download dir goes: translations of chapters without a download stay.
+        deleteTranslations: Boolean = true,
+        // Sumi <--
+    ) {
         withContext(Dispatchers.IO) {
             if (removeQueued) {
                 downloader.removeFromQueue(manga)
@@ -345,7 +355,7 @@ class DownloadManager(
             provider.findMangaDir(/* SY --> */ manga.ogTitle /* SY <-- */, source)?.delete()
             cache.removeManga(manga)
             // Sumi -->
-            backgroundTranslation.onMangaDeleted(manga)
+            if (deleteTranslations) backgroundTranslation.onMangaDeleted(manga)
             // Sumi <--
 
             // Delete source directory if empty

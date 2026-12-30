@@ -80,16 +80,24 @@ class TranslationCacheTest {
     }
 
     @Test
-    fun `manga delete keeps protected chapters and removes empty manga and source dirs`() {
+    fun `manga delete removes every chapter and the empty manga and source dirs`() {
         val c = cache()
         c.put(ref(1), entry(0), byteArrayOf(1))
         c.put(ref(2), entry(0), byteArrayOf(1))
         c.put(ChapterRef(3, 9), entry(0), byteArrayOf(1))
-        c.deleteManga(9, mangaPath, keep = setOf(2))
-        assertFalse(File(downloads, "S (JA).translation/Manga/Ch 1").exists())
-        assertTrue(File(downloads, "S (JA).translation/Manga/Ch 2").exists())
-        assertFalse(File(online, "3").exists())
         c.deleteManga(9, mangaPath)
+        assertFalse(File(online, "3").exists())
+        assertFalse(File(downloads, "S (JA).translation").exists())
+    }
+
+    @Test
+    fun `deleting the last chapter translation removes the empty manga and source dirs`() {
+        val c = cache()
+        c.put(ref(1), entry(0), byteArrayOf(1))
+        c.put(ref(2), entry(0), byteArrayOf(1))
+        c.deleteChapters(listOf(ref(1)))
+        assertTrue(File(downloads, "S (JA).translation/Manga/Ch 2").isDirectory)
+        c.deleteChapters(listOf(ref(2)))
         assertFalse(File(downloads, "S (JA).translation").exists())
     }
 

@@ -139,12 +139,9 @@ class BackgroundTranslation(
         )
     }
 
+    /** DownloadManager hook for an explicit manga delete: every queued and stored translation of it goes. */
     suspend fun onMangaDeleted(manga: Manga) {
-        queue.remove(
-            storage.originalDeleteGuard.deletable(
-                queue.queue.value.filter { it.task.mangaId == manga.id }.map { it.chapterId },
-            ),
-        )
+        queue.remove(queue.queue.value.filter { it.task.mangaId == manga.id }.map { it.chapterId })
         storage.deleteManga(manga.id, chapters.mangaPath(manga))
     }
 

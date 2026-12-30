@@ -144,7 +144,7 @@ class TranslationCache(
     fun knowsSource(ref: ChapterRef, sourceSha: String): Boolean =
         loadIndex(ref).entries.values.any { it.source == sourceSha }
 
-    /** Deletes the chapters' translations from both stores. */
+    /** Deletes the chapters' translations from both stores; a manga / source dir left empty goes too. */
     fun deleteChapters(refs: Collection<ChapterRef>) = synchronized(lock) {
         refs.forEach { ref ->
             listOfNotNull(ref, ref.copy(path = null).takeIf { !ref.online }).forEach { r ->
@@ -153,29 +153,33 @@ class TranslationCache(
             }
             dirs.remove(ref.chapterId)
         }
+        refs.mapNotNullTo(HashSet()) { it.path?.dropLast(1) }.forEach { path -> resolve(path, false)?.let(::deleteIfEmpty) }
     }
 
-    /** Every chapter of [mangaId] in both stores except [keep]; [mangaPath] = its downloaded manga dir. */
-    fun deleteManga(mangaId: Long, mangaPath: List<String>?, keep: Set<Long> = emptySet()) = synchronized(lock) {
+    /** Every chapter of [mangaId] in both stores; [mangaPath] = its downloaded manga dir. */
+    fun deleteManga(mangaId: Long, mangaPath: List<String>?) = synchronized(lock) {
         onlineRoot()?.listFiles().orEmpty()
             .mapNotNull { it.name?.toLongOrNull() }
-            .filter { it !in keep && loadIndex(ChapterRef(it, mangaId)).mangaId == mangaId }
+            .filter { loadIndex(ChapterRef(it, mangaId)).mangaId == mangaId }
             .forEach { id -> deleteChapters(listOf(ChapterRef(id, mangaId))) }
         val mangaDir = mangaPath?.let { resolve(it, false) } ?: return@synchronized
         mangaDir.listFiles().orEmpty().forEach { dir ->
             val id = readIndex(dir)?.chapterId
-            if (id != null && id in keep) return@forEach
             dir.delete()
             if (id != null) {
                 indexes.remove(false to id)
                 dirs.remove(id)
             }
         }
-        if (mangaDir.listFiles().isNullOrEmpty()) {
-            val sourceDir = mangaDir.parentFile
-            mangaDir.delete()
-            if (sourceDir?.listFiles().isNullOrEmpty()) sourceDir?.delete()
-        }
+        deleteIfEmpty(mangaDir)
+    }
+
+    /** Deletes an empty manga dir, then its source dir if that is empty too. */
+    private fun deleteIfEmpty(mangaDir: UniFile) {
+        if (mangaDir.listFiles()?.isEmpty() != true) return
+        val sourceDir = mangaDir.parentFile
+        mangaDir.delete()
+        if (sourceDir?.listFiles()?.isEmpty() == true) sourceDir.delete()
     }
 
     /** Download rename hook: renames `parent/from` to `parent/to` in the downloads root, if present. */

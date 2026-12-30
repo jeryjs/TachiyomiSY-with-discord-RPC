@@ -82,21 +82,11 @@ class TranslationStorage(
         forget(refs.mapTo(HashSet()) { it.chapterId.toString() })
     }
 
-    /**
-     * Every translation of [mangaId] except chapters whose original is being deleted right now. While such a
-     * delete runs, the app's "delete the empty manga dir" step lands here too: then every translation-only
-     * chapter (original deleted earlier) is kept as well.
-     */
+    /** Every translation of [mangaId] (the manga itself is deleted, not just its last download). */
     fun deleteManga(mangaId: Long, mangaPath: List<String>?) {
-        val protected = originalDeleteGuard.protectedIds()
-        val keep = if (protected.isEmpty()) protected else protected + ids(originalDeletedPref)
-        cache.deleteManga(mangaId, mangaPath, keep)
+        cache.deleteManga(mangaId, mangaPath)
         val suffix = ":$mangaId"
-        val keepIds = keep.mapTo(HashSet(), Long::toString)
-        forget(
-            chapterManga.get().filter { it.endsWith(suffix) }.map { it.substringBefore(':') }
-                .filterNot { it in keepIds }.toSet(),
-        )
+        forget(chapterManga.get().filter { it.endsWith(suffix) }.mapTo(HashSet()) { it.substringBefore(':') })
     }
 
     private fun forget(ids: Set<String>) = synchronized(lock) {

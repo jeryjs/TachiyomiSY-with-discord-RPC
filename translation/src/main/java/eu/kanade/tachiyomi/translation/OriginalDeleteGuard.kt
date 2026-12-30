@@ -6,7 +6,7 @@ import java.util.concurrent.ConcurrentHashMap
 /**
  * D10 "Delete original" through the app's normal chapter delete (DownloadManager.deleteChapters: category /
  * bookmark filters, queue, tmp dirs, cache, empty manga dir). That path also deletes translations through the
- * Sumi hook, so a chapter whose original is being deleted is protected for the duration of the call.
+ * Translation hook, so a chapter whose original is being deleted is protected for the duration of the call.
  * The "original deleted" mark is set before the delete (a crash mid-delete still reads translations) and
  * cleared when the original survives (a filter kept it, or the delete failed).
  */

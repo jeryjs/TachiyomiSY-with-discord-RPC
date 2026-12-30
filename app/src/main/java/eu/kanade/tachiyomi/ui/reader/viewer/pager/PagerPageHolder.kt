@@ -11,7 +11,7 @@ import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.ui.reader.model.InsertPage
 import eu.kanade.tachiyomi.ui.reader.model.ReaderPage
 import eu.kanade.tachiyomi.translation.ImageSwap
-import eu.kanade.tachiyomi.ui.reader.translation.SumiReader
+import eu.kanade.tachiyomi.ui.reader.translation.TranslationReader
 import eu.kanade.tachiyomi.ui.reader.viewer.ReaderPageImageView
 import eu.kanade.tachiyomi.ui.reader.viewer.ReaderProgressIndicator
 import eu.kanade.tachiyomi.ui.webview.WebViewActivity
@@ -66,7 +66,7 @@ class PagerPageHolder(
 
     // Sumi -->
     private val swap = ImageSwap(this)
-    private val sumi = SumiReader.overlay(this, viewer.activity.viewModel, webtoon = false)
+    private val translationOverlay = TranslationReader.overlay(this, viewer.activity.viewModel, webtoon = false)
     // Sumi <--
 
     /**
@@ -128,7 +128,7 @@ class PagerPageHolder(
             launch(Dispatchers.IO) {
                 loader.loadPage(page)
             }
-            /* Sumi --> */ SumiReader.states(viewer.activity.viewModel, page) /* Sumi <-- */.collectLatest { state ->
+            /* Sumi --> */ TranslationReader.states(viewer.activity.viewModel, page) /* Sumi <-- */.collectLatest { state ->
                 when (state) {
                     Page.State.Queue -> setQueued()
                     Page.State.LoadPage -> setLoading()
@@ -185,8 +185,8 @@ class PagerPageHolder(
         // SY <--
 
         // Sumi -->
-        val streamFn = SumiReader.stream(viewer.activity.viewModel, page, page.stream, ::setError, sumi.takeIf { extraPage == null }) ?: return
-        val streamFn2 = extraPage?.let { SumiReader.stream(viewer.activity.viewModel, it, it.stream, ::setError) ?: return }
+        val streamFn = TranslationReader.stream(viewer.activity.viewModel, page, page.stream, ::setError, translationOverlay.takeIf { extraPage == null }) ?: return
+        val streamFn2 = extraPage?.let { TranslationReader.stream(viewer.activity.viewModel, it, it.stream, ::setError) ?: return }
         // Sumi <--
         // SY -->
         // SY <--
@@ -442,7 +442,7 @@ class PagerPageHolder(
 
     override fun onImageLoaded() {
         super.onImageLoaded()
-        /* Sumi --> */ sumi.onImageShown(); swap.reveal() /* Sumi <-- */
+        /* Sumi --> */ translationOverlay.onImageShown(); swap.reveal() /* Sumi <-- */
         progressIndicator?.hide()
     }
 
@@ -467,7 +467,7 @@ class PagerPageHolder(
             errorLayout = ReaderErrorBinding.inflate(LayoutInflater.from(context), this, true)
             errorLayout?.actionRetry?.viewer = viewer
             errorLayout?.actionRetry?.setOnClickListener {
-                /* Sumi --> */ if (!SumiReader.retry(viewer.activity.viewModel, page)) /* Sumi <-- */ page.chapter.pageLoader?.retryPage(page)
+                /* Sumi --> */ if (!TranslationReader.retry(viewer.activity.viewModel, page)) /* Sumi <-- */ page.chapter.pageLoader?.retryPage(page)
             }
         }
 
@@ -488,7 +488,7 @@ class PagerPageHolder(
         errorLayout?.errorMessage?.text = with(context) { error?.formattedMessage }
             ?: context.stringResource(MR.strings.decode_image_error)
         // Sumi -->
-        errorLayout?.root?.let { SumiReader.bindError(it, viewer.activity.viewModel, error) }
+        errorLayout?.root?.let { TranslationReader.bindError(it, viewer.activity.viewModel, error) }
         // Sumi <--
 
         errorLayout?.root?.isVisible = true

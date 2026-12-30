@@ -689,7 +689,7 @@ When this option is disabled, the gestures still work the same way, but those in
     <!-- Humanize time -->
     <string name="humanize_fallback">moments ago</string>
 
-    <!-- Sumi -->
+    <!-- Translation -->
     <string name="translation_title">Translation</string>
     <string name="translation_summary">Translation server, languages, compression</string>
     <string name="translation_connection">Connection</string>

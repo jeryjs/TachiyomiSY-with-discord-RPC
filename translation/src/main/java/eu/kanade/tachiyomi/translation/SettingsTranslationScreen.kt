@@ -84,7 +84,7 @@ import uy.kohesive.injekt.api.get
 import java.util.Locale
 
 /**
- * Settings screen for the Sumi translation connector.
+ * Settings screen for the translation connector.
  *
  * Lives in `:translation` and only uses presentation-core components, so the app keeps a single
  * hook (the entry in the Connections screen). "Test connection" calls `GET /v1/info`; the last

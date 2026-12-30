@@ -9,8 +9,8 @@ import eu.kanade.tachiyomi.ui.reader.model.ReaderChapter
 import eu.kanade.tachiyomi.ui.reader.model.ReaderPage
 import mihon.core.metro.metroGraph
 
-/** Sumi (P6, D10): a chapter whose original was deleted after translating reads its stored translated pages. */
-internal class SumiTranslatedPageLoader(private val files: List<UniFile>) : PageLoader() {
+/** Translation (P6, D10): a chapter whose original was deleted after translating reads its stored translated pages. */
+internal class TranslatedPageLoader(private val files: List<UniFile>) : PageLoader() {
 
     override var isLocal: Boolean = true
 
@@ -28,7 +28,7 @@ internal class SumiTranslatedPageLoader(private val files: List<UniFile>) : Page
             val storage = context.metroGraph<TranslationGraph>().translationStorage
             val id = chapter.chapter.id
             if (!storage.isOriginalDeleted(id)) return null
-            return storage.cache.pages(id).takeIf { it.isNotEmpty() }?.let(::SumiTranslatedPageLoader)
+            return storage.cache.pages(id).takeIf { it.isNotEmpty() }?.let(::TranslatedPageLoader)
         }
     }
 }

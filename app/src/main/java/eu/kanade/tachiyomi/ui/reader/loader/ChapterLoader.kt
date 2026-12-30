@@ -110,7 +110,7 @@ class ChapterLoader(
         )
         // Sumi --> original deleted after translating (D10): read the stored translated pages
         if (!isDownloaded) {
-            eu.kanade.tachiyomi.ui.reader.translation.SumiTranslatedPageLoader.forChapter(context, chapter)?.let { return it }
+            eu.kanade.tachiyomi.ui.reader.translation.TranslatedPageLoader.forChapter(context, chapter)?.let { return it }
         }
         // Sumi <--
         return when {

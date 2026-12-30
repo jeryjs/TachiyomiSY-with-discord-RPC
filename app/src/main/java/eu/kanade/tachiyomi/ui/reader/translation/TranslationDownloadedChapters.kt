@@ -22,14 +22,14 @@ import tachiyomi.domain.source.service.SourceManager
 import java.io.ByteArrayInputStream
 
 /**
- * Sumi (P6): downloaded chapters for the background translation queue. Page order matches the reader
+ * Translation (P6): downloaded chapters for the background translation queue. Page order matches the reader
  * (DownloadManager.buildPageList for folders, ArchivePageLoader for CBZ), so page indexes line up with
  * the translations the reader looks up.
  */
 @Inject
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
-class SumiDownloadedChapters(
+class TranslationDownloadedChapters(
     private val context: Context,
     private val provider: DownloadProvider,
     private val sourceManager: SourceManager,

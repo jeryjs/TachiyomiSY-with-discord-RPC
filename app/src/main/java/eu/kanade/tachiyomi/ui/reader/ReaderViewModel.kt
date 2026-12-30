@@ -731,7 +731,7 @@ class ReaderViewModel(
         mutableState.update { it.copy(currentPageText = currentPageText) }
         // SY <--
         // Sumi -->
-        eu.kanade.tachiyomi.ui.reader.translation.SumiReader.onPageSelected(this, page)
+        eu.kanade.tachiyomi.ui.reader.translation.TranslationReader.onPageSelected(this, page)
         // Sumi <--
 
         val selectedChapter = page.chapter

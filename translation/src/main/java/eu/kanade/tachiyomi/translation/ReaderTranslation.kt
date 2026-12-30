@@ -37,7 +37,7 @@ class ReaderTranslation(
     }
 
     val translator by lazy {
-        PageTranslator(prefs, storage.cache, blacklist = ::blacklistSource, trace = { android.util.Log.i("SumiPhase", it) })
+        PageTranslator(prefs, storage.cache, blacklist = ::blacklistSource, trace = { android.util.Log.i("TranslationPhase", it) })
     }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -177,7 +177,7 @@ class ReaderTranslation(
     }
 }
 
-class SumiPageException(val failed: PageTranslation.Failed) :
+class TranslationPageException(val failed: PageTranslation.Failed) :
     Exception("Translation failed (${failed.failure.code}): ${failed.failure.message}")
 
 /** Long-press details text (D12). */

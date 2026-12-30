@@ -16,7 +16,7 @@ import eu.kanade.tachiyomi.translation.PageKey
 import eu.kanade.tachiyomi.translation.PageTranslation
 import eu.kanade.tachiyomi.translation.ReaderTranslation
 import eu.kanade.tachiyomi.translation.StreamOverlay
-import eu.kanade.tachiyomi.translation.SumiPageException
+import eu.kanade.tachiyomi.translation.TranslationPageException
 import eu.kanade.tachiyomi.translation.TranslationErrorDetails
 import eu.kanade.tachiyomi.translation.TranslationOverlayView
 import eu.kanade.tachiyomi.ui.reader.ReaderViewModel
@@ -39,11 +39,11 @@ import java.io.InputStream
 import java.util.WeakHashMap
 
 /**
- * Sumi (P4/P5): the only :app code of reader translation. Maps reader types to :translation
+ * Translation (P4/P5): the only :app code of reader translation. Maps reader types to :translation
  * [PageKey]s and views to overlay mappers; viewers call it from tiny `// Sumi -->` hooks. The
  * WebGPU viewer has no hook, so it always shows originals.
  */
-object SumiReader {
+object TranslationReader {
 
 
     /** P7: border-crop rect SSIV shows for a pager overlay (null = whole image / not known yet). */
@@ -88,12 +88,12 @@ object SumiReader {
         val box = if (webtoon) null else CropBox()
         val mapper = if (webtoon) {
             TranslationOverlayView.Mapper { rect, w, h, out ->
-                val v = host.sumiPageView as? WebtoonStripImageView ?: return@Mapper false
+                val v = host.translationPageView as? WebtoonStripImageView ?: return@Mapper false
                 OverlayMapping.webtoon(rect, w, h, v.width, v.height, v.left.toFloat(), v.top.toFloat(), out)
             }
         } else {
             TranslationOverlayView.Mapper { rect, w, h, out ->
-                val v = host.sumiPageView as? SubsamplingScaleImageView ?: return@Mapper false
+                val v = host.translationPageView as? SubsamplingScaleImageView ?: return@Mapper false
                 val crop = box?.rect
                 if (!v.isReady || v.sourceToViewCoord(0f, 0f, pt) == null) return@Mapper false
                 OverlayMapping.pager(
@@ -109,12 +109,12 @@ object SumiReader {
         }
         val overlay = StreamOverlay(
             host,
-            { host.sumiPageView },
+            { host.translationPageView },
             mapper,
             { failed -> showDetails(host.context, vm, failed) },
             { vm.readerTranslation.prefs.markPosition.get() },
         )
-        host.sumiStateChanged = overlay::invalidate
+        host.translationStateChanged = overlay::invalidate
         if (box != null) pagerCrops[overlay] = box
         return overlay
     }
@@ -122,7 +122,7 @@ object SumiReader {
     /**
      * Stream to display: the cached/translated page, or [original]. In stream mode (with an
      * [overlay]) the original is shown at once and the overlay streams the translation on top.
-     * Throws [SumiPageException] on a one-shot failure (holder shows its error layout).
+     * Throws [TranslationPageException] on a one-shot failure (holder shows its error layout).
      * Animated pages stay original.
      */
     suspend fun stream(
@@ -135,7 +135,7 @@ object SumiReader {
         original ?: return null
         return try {
             resolve(vm, page, original, overlay)
-        } catch (e: SumiPageException) {
+        } catch (e: TranslationPageException) {
             withContext(Dispatchers.Main) { onError(e) }
             null
         }
@@ -176,7 +176,7 @@ object SumiReader {
                 log(key, if (d.fromCache) "cache" else "server", t0)
                 d.open
             }
-            is ReaderTranslation.Display.Failed -> throw SumiPageException(d.failed)
+            is ReaderTranslation.Display.Failed -> throw TranslationPageException(d.failed)
         }
     }
 
@@ -212,7 +212,7 @@ object SumiReader {
     }
 
     private fun log(key: PageKey, how: String, t0: Long) {
-        logcat(LogPriority.INFO, tag = "SumiReader") {
+        logcat(LogPriority.INFO, tag = "TranslationReader") {
             "page ch=" + key.chapterId + " p=" + key.pageIndex + " via=" + how + " ms=" + (System.nanoTime() - t0) / 1_000_000
         }
     }
@@ -262,7 +262,7 @@ object SumiReader {
 
     /** Long-press on the error layout opens the D12 details dialog with Copy. */
     fun bindError(view: View, vm: ReaderViewModel, error: Throwable?) {
-        val failed = (error as? SumiPageException)?.failed
+        val failed = (error as? TranslationPageException)?.failed
         if (failed == null) {
             view.setOnLongClickListener(null)
             view.isLongClickable = false

@@ -11,7 +11,7 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 
 /**
- * Sumi (P4c): swaps a reader page image without a black frame. Before a re-render the holder calls
+ * Translation (P4c): swaps a reader page image without a black frame. Before a re-render the holder calls
  * [cover], which puts a snapshot of what [host] shows on top; once the new image is decoded,
  * [reveal] fades the snapshot out as one hardware layer (no per-frame drawing). The swap is
  * instant when system animations are off or power saver is on. The first load of a page is

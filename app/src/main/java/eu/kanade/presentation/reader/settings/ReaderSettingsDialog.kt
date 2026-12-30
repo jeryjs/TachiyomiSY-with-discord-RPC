@@ -25,7 +25,7 @@ fun ReaderSettingsDialog(
     onHideMenus: () -> Unit,
     viewModel: ReaderSettingsViewModel,
     // Sumi -->
-    sumiSeries: @Composable () -> Unit = {},
+    translationSeries: @Composable () -> Unit = {},
     // Sumi <--
 ) {
     val tabTitles = listOf(
@@ -66,7 +66,7 @@ fun ReaderSettingsDialog(
                     0 -> {
                         ReadingModePage(viewModel)
                         // Sumi -->
-                        sumiSeries()
+                        translationSeries()
                         // Sumi <--
                     }
                     1 -> GeneralPage(viewModel)

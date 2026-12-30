@@ -337,7 +337,7 @@ private fun UpdatesUiItem(
             }
 
             // Sumi --> D11 revised: translated state + Translate / Delete translation
-            eu.kanade.tachiyomi.translation.SumiChapterButton(
+            eu.kanade.tachiyomi.translation.TranslationChapterButton(
                 chapterId = update.chapterId,
                 enabled = onDownloadChapter != null,
                 isDownloaded = { downloadStateProvider() == Download.State.DOWNLOADED },
@@ -345,15 +345,15 @@ private fun UpdatesUiItem(
                 onStartDownload = { onDownloadChapter?.invoke(ChapterDownloadAction.START) },
                 onDeleteChapter = { onDownloadChapter?.invoke(ChapterDownloadAction.DELETE) },
                 modifier = Modifier.padding(start = 4.dp),
-            ) { sumiModifier, sumiMenu ->
+            ) { translationModifier, translationMenu ->
             // Sumi <--
             ChapterDownloadIndicator(
                 enabled = onDownloadChapter != null,
-                modifier = /* Sumi --> */ sumiModifier /* Sumi <-- */,
+                modifier = /* Sumi --> */ translationModifier /* Sumi <-- */,
                 downloadStateProvider = downloadStateProvider,
                 downloadProgressProvider = downloadProgressProvider,
                 onClick = { onDownloadChapter?.invoke(it) },
-                extraMenuItems = sumiMenu, // Sumi
+                extraMenuItems = translationMenu, // Sumi
             )
             // Sumi -->
             }

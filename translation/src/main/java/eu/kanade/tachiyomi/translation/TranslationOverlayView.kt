@@ -142,7 +142,7 @@ class TranslationOverlayView(context: Context) : View(context) {
             if (!m.map(p.rect, imageW, imageH, out)) {
                 if (!unmappedLogged) {
                     unmappedLogged = true
-                    android.util.Log.w("SumiStream", "overlay hidden: page view does not show the " + imageW + "x" + imageH + " image")
+                    android.util.Log.w("TranslationStream", "overlay hidden: page view does not show the " + imageW + "x" + imageH + " image")
                 }
                 return
             }

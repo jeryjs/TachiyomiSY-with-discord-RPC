@@ -25,8 +25,8 @@ import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.collectAsState
 import androidx.compose.runtime.collectAsState as collectFlowAsState
 
-/** Sumi reader UI: bottom-bar chapter toggle, per-page long-press action, per-series mode. */
-object SumiReaderUi {
+/** Translation reader UI: bottom-bar chapter toggle, per-page long-press action, per-series mode. */
+object TranslationReaderUi {
 
     private val modes = listOf(
         MangaTranslateMode.DEFAULT to MR.strings.label_default,
@@ -61,7 +61,7 @@ object SumiReaderUi {
     fun PageToggle(vm: ReaderViewModel, page: ReaderPage, onDone: () -> Unit) {
         val rt = vm.readerTranslation
         if (!rt.enabled) return
-        val key = SumiReader.key(vm, page) ?: return
+        val key = TranslationReader.key(vm, page) ?: return
         val translated = rt.isPageTranslated(key.chapterId, key.mangaId, key.pageIndex)
         val label = when {
             translated -> SYMR.strings.translation_show_original_page

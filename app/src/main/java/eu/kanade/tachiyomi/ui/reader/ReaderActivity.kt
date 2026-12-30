@@ -405,7 +405,7 @@ class ReaderActivity : BaseActivity() {
                     onHideMenus = { setMenuVisibility(false) },
                     viewModel = settingsviewModel,
                     // Sumi -->
-                    sumiSeries = { eu.kanade.tachiyomi.ui.reader.translation.SumiReaderUi.SeriesMode(viewModel) },
+                    translationSeries = { eu.kanade.tachiyomi.ui.reader.translation.TranslationReaderUi.SeriesMode(viewModel) },
                     // Sumi <--
                 )
             }
@@ -444,9 +444,9 @@ class ReaderActivity : BaseActivity() {
                     onSaveCombined = viewModel::saveImages,
                     hasExtraPage = (state.dialog as? ReaderViewModel.Dialog.PageActions)?.extraPage != null,
                     // Sumi -->
-                    sumiActions = {
+                    translationActions = {
                         (state.dialog as? ReaderViewModel.Dialog.PageActions)?.page?.let {
-                            eu.kanade.tachiyomi.ui.reader.translation.SumiReaderUi.PageToggle(viewModel, it, onDismissRequest)
+                            eu.kanade.tachiyomi.ui.reader.translation.TranslationReaderUi.PageToggle(viewModel, it, onDismissRequest)
                         }
                     },
                     // Sumi <--
@@ -792,7 +792,7 @@ class ReaderActivity : BaseActivity() {
             onClickShiftPage = ::shiftDoublePages,
             // SY <--
             // Sumi -->
-            sumiAction = { eu.kanade.tachiyomi.ui.reader.translation.SumiReaderUi.ChapterButton(viewModel) },
+            translationAction = { eu.kanade.tachiyomi.ui.reader.translation.TranslationReaderUi.ChapterButton(viewModel) },
             // Sumi <--
         )
     }

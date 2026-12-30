@@ -10,7 +10,7 @@ import tachiyomi.core.common.preference.getEnum
 import tachiyomi.i18n.sy.SYMR
 
 /**
- * Preferences of the Sumi translation connector.
+ * Preferences of the translation connector.
  *
  * Defaults follow docs/DECISIONS.md: off by default, WebP 95 shared by upload and download (D9),
  * streaming on (D6), auto-translate on (D29; the master switch is off), "server" context depth (D19).

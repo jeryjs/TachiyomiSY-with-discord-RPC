@@ -39,7 +39,7 @@ fun ReaderPageActionsDialog(
     hasExtraPage: Boolean,
     // SY <--
     // Sumi -->
-    sumiActions: @Composable () -> Unit = {},
+    translationActions: @Composable () -> Unit = {},
     // Sumi <--
 ) {
     var showSetCoverDialog by remember { mutableStateOf(false) }
@@ -50,7 +50,7 @@ fun ReaderPageActionsDialog(
     AdaptiveSheet(onDismissRequest = onDismissRequest) {
         Column(modifier = Modifier.padding(vertical = 16.dp)) {
             // Sumi -->
-            sumiActions()
+            translationActions()
             // Sumi <--
             Row(
                 horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small),

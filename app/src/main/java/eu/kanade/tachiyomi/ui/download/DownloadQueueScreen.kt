@@ -60,7 +60,7 @@ object DownloadQueueScreen : Screen() {
         }
 
         // Sumi --> P6 Translations tab (hidden when the master switch is off)
-        val sumiTab = eu.kanade.tachiyomi.translation.rememberTranslationQueueTab()
+        val translationTab = eu.kanade.tachiyomi.translation.rememberTranslationQueueTab()
         // Sumi <--
         val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior(rememberTopAppBarState())
         var fabExpanded by remember { mutableStateOf(true) }
@@ -112,8 +112,8 @@ object DownloadQueueScreen : Screen() {
                     },
                     navigateUp = navigator::pop,
                     actions = {
-                        sumiTab.Actions() // Sumi
-                        if (downloadList.isNotEmpty() /* Sumi --> */ && !sumiTab.selected /* Sumi <-- */) {
+                        translationTab.Actions() // Sumi
+                        if (downloadList.isNotEmpty() /* Sumi --> */ && !translationTab.selected /* Sumi <-- */) {
                             var sortExpanded by remember { mutableStateOf(false) }
                             val onDismissRequest = { sortExpanded = false }
                             DropdownMenu(
@@ -190,14 +190,14 @@ object DownloadQueueScreen : Screen() {
                     scrollBehavior = scrollBehavior,
                 )
                 // Sumi -->
-                sumiTab.Tabs()
+                translationTab.Tabs()
                 }
                 // Sumi <--
             },
             floatingActionButton = {
                 // Sumi -->
-                if (sumiTab.selected) {
-                    sumiTab.Fab()
+                if (translationTab.selected) {
+                    translationTab.Fab()
                     return@Scaffold
                 }
                 // Sumi <--
@@ -234,7 +234,7 @@ object DownloadQueueScreen : Screen() {
                 )
             },
         ) { contentPadding ->
-            sumiTab.Pager(contentPadding) { // Sumi
+            translationTab.Pager(contentPadding) { // Sumi
             if (downloadList.isEmpty()) {
                 EmptyScreen(
                     stringRes = MR.strings.information_no_downloads,

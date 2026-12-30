@@ -14,7 +14,7 @@ import eu.kanade.tachiyomi.databinding.ReaderErrorBinding
 import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.ui.reader.model.ReaderPage
 import eu.kanade.tachiyomi.translation.ImageSwap
-import eu.kanade.tachiyomi.ui.reader.translation.SumiReader
+import eu.kanade.tachiyomi.ui.reader.translation.TranslationReader
 import eu.kanade.tachiyomi.ui.reader.viewer.ReaderPageImageView
 import eu.kanade.tachiyomi.ui.reader.viewer.ReaderProgressIndicator
 import eu.kanade.tachiyomi.ui.webview.WebViewActivity
@@ -77,7 +77,7 @@ class WebtoonPageHolder(
 
     // Sumi -->
     private val swap = ImageSwap(frame)
-    private val sumi = SumiReader.overlay(frame, viewer.activity.viewModel, webtoon = true)
+    private val translationOverlay = TranslationReader.overlay(frame, viewer.activity.viewModel, webtoon = true)
     // Sumi <--
 
     /**
@@ -122,7 +122,7 @@ class WebtoonPageHolder(
         loadJob = null
 
         removeErrorLayout()
-        /* Sumi --> */ swap.reset(); sumi.stop() /* Sumi <-- */
+        /* Sumi --> */ swap.reset(); translationOverlay.stop() /* Sumi <-- */
         frame.recycle()
         progressIndicator.setProgress(0)
         progressContainer.isVisible = true
@@ -142,7 +142,7 @@ class WebtoonPageHolder(
             launch(Dispatchers.IO) {
                 loader.loadPage(page)
             }
-            /* Sumi --> */ SumiReader.states(viewer.activity.viewModel, page) /* Sumi <-- */.collectLatest { state ->
+            /* Sumi --> */ TranslationReader.states(viewer.activity.viewModel, page) /* Sumi <-- */.collectLatest { state ->
                 when (state) {
                     Page.State.Queue -> setQueued()
                     Page.State.LoadPage -> setLoading()
@@ -193,7 +193,7 @@ class WebtoonPageHolder(
         progressIndicator.setProgress(0)
 
         // Sumi -->
-        val streamFn = page?.let { SumiReader.stream(viewer.activity.viewModel, it, it.stream, ::setError, sumi) } ?: return
+        val streamFn = page?.let { TranslationReader.stream(viewer.activity.viewModel, it, it.stream, ::setError, translationOverlay) } ?: return
         // Sumi <--
 
         try {
@@ -268,7 +268,7 @@ class WebtoonPageHolder(
      * Called when the image is decoded and going to be displayed.
      */
     private fun onImageDecoded() {
-        /* Sumi --> */ sumi.onImageShown(); swap.reveal() /* Sumi <-- */
+        /* Sumi --> */ translationOverlay.onImageShown(); swap.reveal() /* Sumi <-- */
         progressContainer.isVisible = false
         removeErrorLayout()
     }
@@ -297,7 +297,7 @@ class WebtoonPageHolder(
             errorLayout = ReaderErrorBinding.inflate(LayoutInflater.from(context), frame, true)
             errorLayout?.root?.layoutParams = FrameLayout.LayoutParams(MATCH_PARENT, (parentHeight * 0.8).toInt())
             errorLayout?.actionRetry?.setOnClickListener {
-                page?.let { /* Sumi --> */ if (!SumiReader.retry(viewer.activity.viewModel, it)) /* Sumi <-- */ it.chapter.pageLoader?.retryPage(it) }
+                page?.let { /* Sumi --> */ if (!TranslationReader.retry(viewer.activity.viewModel, it)) /* Sumi <-- */ it.chapter.pageLoader?.retryPage(it) }
             }
         }
 
@@ -317,7 +317,7 @@ class WebtoonPageHolder(
         errorLayout?.errorMessage?.text = with(context) { error?.formattedMessage }
             ?: context.stringResource(MR.strings.decode_image_error)
         // Sumi -->
-        errorLayout?.root?.let { SumiReader.bindError(it, viewer.activity.viewModel, error) }
+        errorLayout?.root?.let { TranslationReader.bindError(it, viewer.activity.viewModel, error) }
         // Sumi <--
 
         return errorLayout!!

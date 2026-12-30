@@ -204,7 +204,7 @@ class StreamOverlay(
 
     companion object {
         private fun log(msg: String) {
-            Log.i("SumiStream", msg)
+            Log.i("TranslationStream", msg)
         }
     }
 }

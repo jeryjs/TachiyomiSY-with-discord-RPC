@@ -63,7 +63,7 @@ internal fun backgroundTranslation(): BackgroundTranslation {
  * Hidden entirely (plain [indicator]) while the master switch is off.
  */
 @Composable
-fun SumiChapterButton(
+fun TranslationChapterButton(
     chapterId: Long,
     enabled: Boolean,
     isDownloaded: () -> Boolean,

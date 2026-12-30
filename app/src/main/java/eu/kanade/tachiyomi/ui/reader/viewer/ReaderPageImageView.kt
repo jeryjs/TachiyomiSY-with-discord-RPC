@@ -61,8 +61,8 @@ open class ReaderPageImageView @JvmOverloads constructor(
     private var pageView: View? = null
 
     // Sumi --> P5 live overlay: page view for coordinate mapping, SSIV pan/zoom notifications
-    val sumiPageView: View? get() = pageView
-    var sumiStateChanged: (() -> Unit)? = null
+    val translationPageView: View? get() = pageView
+    var translationStateChanged: (() -> Unit)? = null
     // Sumi <--
 
     private var stripRequest: Disposable? = null
@@ -254,11 +254,11 @@ open class ReaderPageImageView @JvmOverloads constructor(
                 object : SubsamplingScaleImageView.OnStateChangedListener {
                     override fun onScaleChanged(newScale: Float, origin: Int) {
                         this@ReaderPageImageView.onScaleChanged(newScale)
-                        /* Sumi --> */ sumiStateChanged?.invoke() /* Sumi <-- */
+                        /* Sumi --> */ translationStateChanged?.invoke() /* Sumi <-- */
                     }
 
                     override fun onCenterChanged(newCenter: PointF?, origin: Int) {
-                        /* Sumi --> */ sumiStateChanged?.invoke() /* Sumi <-- */
+                        /* Sumi --> */ translationStateChanged?.invoke() /* Sumi <-- */
                     }
                 },
             )

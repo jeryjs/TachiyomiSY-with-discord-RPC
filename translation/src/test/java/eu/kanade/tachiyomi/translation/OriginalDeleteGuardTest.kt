@@ -11,7 +11,7 @@ class OriginalDeleteGuardTest {
     private val translations = mutableSetOf(1L, 2L)
     private val guard = OriginalDeleteGuard { id, on -> if (on) marked += id else marked -= id }
 
-    /** What the DownloadManager.deleteChapters Sumi hook does. */
+    /** What the DownloadManager.deleteChapters Translation hook does. */
     private fun hook(ids: List<Long>) = translations.removeAll(guard.deletable(ids).toSet())
 
     @Test

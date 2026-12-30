@@ -105,7 +105,7 @@ fun ReaderAppBars(
     onClickPageLayout: () -> Unit,
     onClickShiftPage: () -> Unit,
     // Sumi -->
-    sumiAction: @Composable () -> Unit = {},
+    translationAction: @Composable () -> Unit = {},
     // Sumi <--
     // SY <--
 ) {
@@ -255,7 +255,7 @@ fun ReaderAppBars(
                     onClickPageLayout = onClickPageLayout,
                     onClickShiftPage = onClickShiftPage,
                     // Sumi -->
-                    sumiAction = sumiAction,
+                    translationAction = translationAction,
                     // Sumi <--
                     // SY <--
                 )

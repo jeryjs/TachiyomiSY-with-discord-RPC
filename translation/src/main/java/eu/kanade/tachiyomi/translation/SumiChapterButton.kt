@@ -89,8 +89,8 @@ fun SumiChapterButton(
         }
     }
     val deleteTranslation: () -> Unit = { bt.deleteTranslations(listOf(chapterId)) }
-    val translateLabel = stringResource(SYMR.strings.sumi_translate)
-    val deleteLabel = stringResource(SYMR.strings.sumi_delete_translation)
+    val translateLabel = stringResource(SYMR.strings.translation_translate)
+    val deleteLabel = stringResource(SYMR.strings.translation_delete_translation)
     val a11y = Modifier.semantics {
         customActions = buildList {
             if (state == ChapterTranslationState.None) {
@@ -210,7 +210,7 @@ private fun TranslatingButton(
         Icon(
             imageVector = SYMaterialSymbols.Rounded.Translate,
             contentDescription = stringResource(
-                if (running != null) SYMR.strings.sumi_translating else SYMR.strings.sumi_translation_queued,
+                if (running != null) SYMR.strings.translation_translating else SYMR.strings.translation_queued,
             ),
             modifier = Modifier.size(14.dp),
             tint = color,
@@ -221,7 +221,7 @@ private fun TranslatingButton(
                 menu = false
             })
             DropdownMenuItem(
-                text = { Text(stringResource(SYMR.strings.sumi_delete_translation)) },
+                text = { Text(stringResource(SYMR.strings.translation_delete_translation)) },
                 onClick = {
                     onDeleteTranslation()
                     menu = false
@@ -242,13 +242,13 @@ private fun TranslatedButton(
     ButtonBox(enabled, modifier, onClick = { menu = true }, onLongClick = { menu = true }) {
         Icon(
             imageVector = SYMaterialSymbols.Rounded.Translate,
-            contentDescription = stringResource(SYMR.strings.sumi_translated),
+            contentDescription = stringResource(SYMR.strings.translation_translated),
             modifier = Modifier.size(IndicatorSize),
             tint = MaterialTheme.colorScheme.primary,
         )
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             DropdownMenuItem(
-                text = { Text(stringResource(SYMR.strings.sumi_delete_translation)) },
+                text = { Text(stringResource(SYMR.strings.translation_delete_translation)) },
                 onClick = {
                     onDeleteTranslation()
                     menu = false
@@ -269,7 +269,7 @@ private fun FailedButton(enabled: Boolean, item: QueuedTranslation, bt: Backgrou
     ButtonBox(enabled, modifier, onClick = { bt.retry(item.chapterId) }, onLongClick = { details = true }) {
         Icon(
             imageVector = SYMaterialSymbols.Rounded.Translate,
-            contentDescription = stringResource(SYMR.strings.sumi_translation_failed),
+            contentDescription = stringResource(SYMR.strings.translation_failed),
             modifier = Modifier.size(IndicatorSize),
             tint = MaterialTheme.colorScheme.error,
         )
@@ -283,7 +283,7 @@ fun TranslationDetailsDialog(text: String, onDismiss: () -> Unit) {
     val clipboard = LocalClipboardManager.current
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(SYMR.strings.sumi_translation_failed)) },
+        title = { Text(stringResource(SYMR.strings.translation_failed)) },
         text = { Text(text) },
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(MR.strings.action_ok)) } },
         dismissButton = {

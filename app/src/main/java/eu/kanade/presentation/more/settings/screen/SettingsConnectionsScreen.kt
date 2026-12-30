@@ -109,8 +109,8 @@ object SettingsConnectionsScreen : SearchableSettings {
                     // Sumi <--
                     // Sumi -->
                     Preference.PreferenceItem.TextPreference(
-                        title = stringResource(SYMR.strings.sumi_translation),
-                        subtitle = stringResource(SYMR.strings.sumi_translation_summary),
+                        title = stringResource(SYMR.strings.translation_title),
+                        subtitle = stringResource(SYMR.strings.translation_summary),
                         // Placeholder icon until Sumi has an official icon.
                         icon = SYMaterialSymbols.Rounded.Translate,
                         widget = if (translationEnabled) {
@@ -121,7 +121,7 @@ object SettingsConnectionsScreen : SearchableSettings {
                                         .padding(4.dp)
                                         .size(32.dp),
                                     tint = Color(0xFF4CAF50),
-                                    contentDescription = stringResource(SYMR.strings.sumi_translation_enabled),
+                                    contentDescription = stringResource(SYMR.strings.translation_enabled),
                                 )
                             }
                         } else {

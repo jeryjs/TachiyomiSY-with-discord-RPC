@@ -133,8 +133,8 @@ class TranslationWorker(context: Context, params: WorkerParameters) : CoroutineW
     }
 
     companion object {
-        private const val TAG = "SumiTranslation"
-        private const val CHANNEL = "sumi_translation_channel"
+        private const val TAG = "TranslationWorker"
+        private const val CHANNEL = "translation_channel"
         private const val NOTIFICATION_ID = -5031
 
         fun start(context: Context, wifiOnly: Boolean) {

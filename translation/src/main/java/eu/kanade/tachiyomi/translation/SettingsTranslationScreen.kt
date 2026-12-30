@@ -114,7 +114,7 @@ object SettingsTranslationScreen : Screen {
         Scaffold(
             topBar = { scrollBehavior ->
                 TopAppBar(
-                    title = { Text(text = stringResource(SYMR.strings.sumi_translation)) },
+                    title = { Text(text = stringResource(SYMR.strings.translation_title)) },
                     navigationIcon = {
                         IconButton(onClick = { navigator.pop() }) {
                             Icon(
@@ -136,19 +136,19 @@ object SettingsTranslationScreen : Screen {
                 contentPadding = contentPadding,
             ) {
                 // Connection
-                item { GroupHeader(stringResource(SYMR.strings.sumi_connection)) }
+                item { GroupHeader(stringResource(SYMR.strings.translation_connection)) }
                 item {
                     SwitchPreferenceRow(
                         preference = preferences.enabled,
-                        title = stringResource(SYMR.strings.sumi_enable_translation),
-                        subtitle = stringResource(SYMR.strings.sumi_enable_translation_summary),
+                        title = stringResource(SYMR.strings.translation_enable_translation),
+                        subtitle = stringResource(SYMR.strings.translation_enable_translation_summary),
                     )
                 }
                 item {
                     TextPreferenceField(
                         preference = preferences.endpoint,
-                        title = stringResource(SYMR.strings.sumi_endpoint),
-                        supportingText = stringResource(SYMR.strings.sumi_endpoint_summary),
+                        title = stringResource(SYMR.strings.translation_endpoint),
+                        supportingText = stringResource(SYMR.strings.translation_endpoint_summary),
                         keyboardType = KeyboardType.Uri,
                     )
                 }
@@ -156,7 +156,7 @@ object SettingsTranslationScreen : Screen {
                     TextPreferenceField(
                         preference = preferences.token,
                         title = stringResource(SYMR.strings.token),
-                        supportingText = stringResource(SYMR.strings.sumi_token_summary),
+                        supportingText = stringResource(SYMR.strings.translation_token_summary),
                         keyboardType = KeyboardType.Password,
                         isPassword = true,
                     )
@@ -189,28 +189,28 @@ object SettingsTranslationScreen : Screen {
                 item { GroupSpacer() }
 
                 // Translation
-                item { GroupHeader(stringResource(SYMR.strings.sumi_translation_section)) }
+                item { GroupHeader(stringResource(SYMR.strings.translation_section)) }
                 val info = cachedInfo
                 if (info == null) {
                     item {
                         // Placeholder until /v1/info provides the languages.
                         PreferenceRow(
-                            title = stringResource(SYMR.strings.sumi_target_language),
-                            subtitle = stringResource(SYMR.strings.sumi_connect_to_load_languages),
+                            title = stringResource(SYMR.strings.translation_target_language),
+                            subtitle = stringResource(SYMR.strings.translation_connect_to_load_languages),
                         )
                     }
                     item {
                         // Placeholder until /v1/info provides the installed models.
                         PreferenceRow(
-                            title = stringResource(SYMR.strings.sumi_models),
-                            subtitle = stringResource(SYMR.strings.sumi_connect_to_load_models),
+                            title = stringResource(SYMR.strings.translation_models),
+                            subtitle = stringResource(SYMR.strings.translation_connect_to_load_models),
                         )
                     }
                 } else {
                     item {
                         ListPreferenceRow(
                             preference = preferences.targetLanguage,
-                            title = stringResource(SYMR.strings.sumi_target_language),
+                            title = stringResource(SYMR.strings.translation_target_language),
                             entries = languageEntries(info),
                         )
                     }
@@ -218,8 +218,8 @@ object SettingsTranslationScreen : Screen {
                     if (modelCategories.isEmpty()) {
                         item {
                             PreferenceRow(
-                                title = stringResource(SYMR.strings.sumi_models),
-                                subtitle = stringResource(SYMR.strings.sumi_server_default),
+                                title = stringResource(SYMR.strings.translation_models),
+                                subtitle = stringResource(SYMR.strings.translation_server_default),
                             )
                         }
                     } else {
@@ -231,8 +231,8 @@ object SettingsTranslationScreen : Screen {
                                     entries = modelEntries(
                                         info = info,
                                         category = category,
-                                        serverDefault = stringResource(SYMR.strings.sumi_server_default),
-                                        defaultTag = stringResource(SYMR.strings.sumi_default),
+                                        serverDefault = stringResource(SYMR.strings.translation_server_default),
+                                        defaultTag = stringResource(SYMR.strings.translation_default),
                                     ),
                                 )
                             }
@@ -242,31 +242,31 @@ object SettingsTranslationScreen : Screen {
                 item { GroupSpacer() }
 
                 // Compression: one format + quality shared by upload and download (D9)
-                item { GroupHeader(stringResource(SYMR.strings.sumi_compression)) }
+                item { GroupHeader(stringResource(SYMR.strings.translation_compression)) }
                 item {
                     ListPreferenceRow(
                         preference = preferences.compressionFormat,
-                        title = stringResource(SYMR.strings.sumi_compression_format),
+                        title = stringResource(SYMR.strings.translation_compression_format),
                         entries = formatEntries,
                     )
                 }
                 item {
                     SliderPreferenceRow(
                         preference = preferences.compressionQuality,
-                        title = stringResource(SYMR.strings.sumi_compression_quality),
+                        title = stringResource(SYMR.strings.translation_compression_quality),
                         valueRange = 60..100,
                     )
                 }
-                item { InfoNote(stringResource(SYMR.strings.sumi_compression_summary)) }
+                item { InfoNote(stringResource(SYMR.strings.translation_compression_summary)) }
                 item { GroupSpacer() }
 
                 // Reader
-                item { GroupHeader(stringResource(SYMR.strings.sumi_reader)) }
+                item { GroupHeader(stringResource(SYMR.strings.translation_reader)) }
                 item {
                     SwitchPreferenceRow(
                         preference = preferences.stream,
-                        title = stringResource(SYMR.strings.sumi_stream),
-                        subtitle = stringResource(SYMR.strings.sumi_stream_summary),
+                        title = stringResource(SYMR.strings.translation_stream),
+                        subtitle = stringResource(SYMR.strings.translation_stream_summary),
                     )
                 }
                 item {
@@ -286,59 +286,59 @@ object SettingsTranslationScreen : Screen {
                 item {
                     SwitchPreferenceRow(
                         preference = preferences.debugBoxes,
-                        title = stringResource(SYMR.strings.sumi_debug_boxes),
-                        subtitle = stringResource(SYMR.strings.sumi_debug_boxes_summary),
+                        title = stringResource(SYMR.strings.translation_debug_boxes),
+                        subtitle = stringResource(SYMR.strings.translation_debug_boxes_summary),
                     )
                 }
                 item {
                     ListPreferenceRow(
                         preference = preferences.markPosition,
-                        title = stringResource(SYMR.strings.sumi_mark_position),
+                        title = stringResource(SYMR.strings.translation_mark_position),
                         entries = TranslationPreferences.MarkPosition.entries.map { it to stringResource(it.titleRes) },
                     )
                 }
                 item {
                     SwitchPreferenceRow(
                         preference = preferences.showReaderButton,
-                        title = stringResource(SYMR.strings.sumi_show_reader_button),
-                        subtitle = stringResource(SYMR.strings.sumi_show_reader_button_summary),
+                        title = stringResource(SYMR.strings.translation_show_reader_button),
+                        subtitle = stringResource(SYMR.strings.translation_show_reader_button_summary),
                     )
                 }
                 item {
                     SwitchPreferenceRow(
                         preference = preferences.autoTranslate,
-                        title = stringResource(SYMR.strings.sumi_auto_translate),
-                        subtitle = stringResource(SYMR.strings.sumi_auto_translate_summary),
+                        title = stringResource(SYMR.strings.translation_auto_translate),
+                        subtitle = stringResource(SYMR.strings.translation_auto_translate_summary),
                     )
                 }
                 item {
                     SourcePickerRow(
                         preference = preferences.autoTranslateSources,
-                        title = stringResource(SYMR.strings.sumi_auto_translate_sources),
+                        title = stringResource(SYMR.strings.translation_auto_translate_sources),
                         groups = sourceGroups,
-                        emptyText = stringResource(SYMR.strings.sumi_auto_translate_no_sources),
+                        emptyText = stringResource(SYMR.strings.translation_auto_translate_no_sources),
                     )
                 }
-                item { InfoNote(stringResource(SYMR.strings.sumi_auto_translate_sources_summary)) }
+                item { InfoNote(stringResource(SYMR.strings.translation_auto_translate_sources_summary)) }
                 item {
                     ListPreferenceRow(
                         preference = preferences.afterTranslating,
-                        title = stringResource(SYMR.strings.sumi_after_translating),
+                        title = stringResource(SYMR.strings.translation_after_translating),
                         entries = TranslationPreferences.AfterTranslating.entries.map { it to stringResource(it.titleRes) },
                     )
                 }
-                item { InfoNote(stringResource(SYMR.strings.sumi_after_translating_summary)) }
+                item { InfoNote(stringResource(SYMR.strings.translation_after_translating_summary)) }
                 item {
                     ListPreferenceRow(
                         preference = preferences.contextDepth,
-                        title = stringResource(SYMR.strings.sumi_context_depth),
+                        title = stringResource(SYMR.strings.translation_context_depth),
                         entries = contextDepthEntries(
                             info = cachedInfo,
-                            serverDefault = stringResource(SYMR.strings.sumi_server_default),
-                            defaultTag = stringResource(SYMR.strings.sumi_default),
+                            serverDefault = stringResource(SYMR.strings.translation_server_default),
+                            defaultTag = stringResource(SYMR.strings.translation_default),
                         ),
                         dialogNote = if (cachedInfo == null) {
-                            stringResource(SYMR.strings.sumi_connect_to_load_depths)
+                            stringResource(SYMR.strings.translation_connect_to_load_depths)
                         } else {
                             null
                         },
@@ -386,9 +386,9 @@ private fun ConnectionTestSection(
             Text(
                 text = stringResource(
                     if (state is ConnectionTestState.Testing) {
-                        SYMR.strings.sumi_testing_connection
+                        SYMR.strings.translation_testing_connection
                     } else {
-                        SYMR.strings.sumi_test_connection
+                        SYMR.strings.translation_test_connection
                     },
                 ),
             )
@@ -397,7 +397,7 @@ private fun ConnectionTestSection(
             ConnectionTestState.Idle, ConnectionTestState.Testing -> Unit
             is ConnectionTestState.Success -> {
                 Text(
-                    text = stringResource(SYMR.strings.sumi_connection_ok),
+                    text = stringResource(SYMR.strings.translation_connection_ok),
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.primary,
                 )
@@ -409,7 +409,7 @@ private fun ConnectionTestSection(
             }
             is ConnectionTestState.Failure -> {
                 Text(
-                    text = stringResource(SYMR.strings.sumi_connection_failed),
+                    text = stringResource(SYMR.strings.translation_connection_failed),
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.error,
                 )
@@ -660,7 +660,7 @@ private fun SourcePickerRow(
 ) {
     val values by preference.collectAsState()
     var dialogShown by rememberSaveable { mutableStateOf(false) }
-    val allSources = stringResource(SYMR.strings.sumi_all_sources)
+    val allSources = stringResource(SYMR.strings.translation_all_sources)
     val subtitle = remember(values, groups, allSources) {
         groups.filter { it.selectedCount(values) > 0 }.joinToString { it.name }.ifEmpty { allSources }
     }

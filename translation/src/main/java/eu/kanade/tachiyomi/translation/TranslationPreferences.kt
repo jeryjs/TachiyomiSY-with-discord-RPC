@@ -106,23 +106,23 @@ class TranslationPreferences(
         preferenceStore.getString("pref_translation_model_${category.lowercase()}", "")
 
     enum class CompressionFormat(val titleRes: StringResource) {
-        WEBP(SYMR.strings.sumi_compression_webp),
-        JPEG(SYMR.strings.sumi_compression_jpeg),
-        AUTO(SYMR.strings.sumi_compression_auto),
+        WEBP(SYMR.strings.translation_compression_webp),
+        JPEG(SYMR.strings.translation_compression_jpeg),
+        AUTO(SYMR.strings.translation_compression_auto),
     }
 
     enum class AfterTranslating(val titleRes: StringResource) {
-        KEEP_ORIGINAL(SYMR.strings.sumi_keep_original),
-        DELETE_ORIGINAL(SYMR.strings.sumi_delete_original),
+        KEEP_ORIGINAL(SYMR.strings.translation_keep_original),
+        DELETE_ORIGINAL(SYMR.strings.translation_delete_original),
     }
 
     enum class MarkPosition(val titleRes: StringResource) {
-        TOP_LEFT(SYMR.strings.sumi_mark_top_left),
-        TOP_CENTER(SYMR.strings.sumi_mark_top_center),
-        TOP_RIGHT(SYMR.strings.sumi_mark_top_right),
-        BOTTOM_LEFT(SYMR.strings.sumi_mark_bottom_left),
-        BOTTOM_CENTER(SYMR.strings.sumi_mark_bottom_center),
-        BOTTOM_RIGHT(SYMR.strings.sumi_mark_bottom_right),
+        TOP_LEFT(SYMR.strings.translation_mark_top_left),
+        TOP_CENTER(SYMR.strings.translation_mark_top_center),
+        TOP_RIGHT(SYMR.strings.translation_mark_top_right),
+        BOTTOM_LEFT(SYMR.strings.translation_mark_bottom_left),
+        BOTTOM_CENTER(SYMR.strings.translation_mark_bottom_center),
+        BOTTOM_RIGHT(SYMR.strings.translation_mark_bottom_right),
     }
 
     companion object {

@@ -49,7 +49,7 @@ object SumiReaderUi {
             Icon(
                 imageVector = SYMaterialSymbols.Rounded.Translate,
                 contentDescription = stringResource(
-                    if (active) SYMR.strings.sumi_show_original_chapter else SYMR.strings.sumi_translate_chapter,
+                    if (active) SYMR.strings.translation_show_original_chapter else SYMR.strings.translation_translate_chapter,
                 ),
                 tint = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
             )
@@ -64,9 +64,9 @@ object SumiReaderUi {
         val key = SumiReader.key(vm, page) ?: return
         val translated = rt.isPageTranslated(key.chapterId, key.mangaId, key.pageIndex)
         val label = when {
-            translated -> SYMR.strings.sumi_show_original_page
-            rt.isActive(key.chapterId, key.mangaId) -> SYMR.strings.sumi_show_translated_page
-            else -> SYMR.strings.sumi_translate_page
+            translated -> SYMR.strings.translation_show_original_page
+            rt.isActive(key.chapterId, key.mangaId) -> SYMR.strings.translation_show_translated_page
+            else -> SYMR.strings.translation_translate_page
         }
         TextButton(
             onClick = {
@@ -88,7 +88,7 @@ object SumiReaderUi {
         if (!enabled || mangaId == null) return
         val pref = remember(mangaId) { rt.prefs.mangaMode(mangaId) }
         val mode by pref.collectAsState()
-        SettingsChipRow(SYMR.strings.sumi_series_auto_translate) {
+        SettingsChipRow(SYMR.strings.translation_series_auto_translate) {
             modes.forEach { (m, label) ->
                 FilterChip(
                     selected = mode == m,

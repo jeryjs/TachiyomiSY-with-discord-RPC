@@ -185,7 +185,7 @@ class TranslationMarkView(context: Context) : View(context) {
         onDetails = details
         isClickable = true
         isLongClickable = true
-        contentDescription = context.stringResource(SYMR.strings.sumi_translation_failed)
+        contentDescription = context.stringResource(SYMR.strings.translation_failed)
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
         visibility = VISIBLE
         invalidate()

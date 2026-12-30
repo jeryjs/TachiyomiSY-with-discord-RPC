@@ -80,7 +80,7 @@ class TranslationQueueTab internal constructor(internal val bt: BackgroundTransl
         PrimaryTabRow(selectedTabIndex = pager.currentPage) {
             listOf(
                 stringResource(MR.strings.label_download_queue) to null,
-                stringResource(SYMR.strings.sumi_translations_tab) to q.size.takeIf { it > 0 },
+                stringResource(SYMR.strings.translation_tab) to q.size.takeIf { it > 0 },
             ).forEachIndexed { i, (label, badge) ->
                 Tab(
                     selected = pager.currentPage == i,
@@ -143,7 +143,7 @@ class TranslationQueueTab internal constructor(internal val bt: BackgroundTransl
     private fun Content(contentPadding: PaddingValues) {
         val q by bt.queue.queue.collectAsState()
         if (q.isEmpty()) {
-            EmptyScreen(stringRes = SYMR.strings.sumi_no_translations, modifier = Modifier.padding(contentPadding))
+            EmptyScreen(stringRes = SYMR.strings.translation_no_translations, modifier = Modifier.padding(contentPadding))
             return
         }
         TranslationQueueList(q, contentPadding, bt)
@@ -265,7 +265,7 @@ private fun ReorderableCollectionItemScope.QueueRow(
                         LinearProgressIndicator(progress = { p }, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
                     }
                     is QueuedTranslation.State.Failed -> Text(
-                        if (s.failedPages > 0) stringResource(SYMR.strings.sumi_translation_failed_pages, s.failedPages) else s.message,
+                        if (s.failedPages > 0) stringResource(SYMR.strings.translation_failed_pages, s.failedPages) else s.message,
                         color = MaterialTheme.colorScheme.error,
                         style = MaterialTheme.typography.bodySmall,
                     )
@@ -285,7 +285,7 @@ private fun ReorderableCollectionItemScope.QueueRow(
                             menu = false
                         })
                         DropdownMenuItem(
-                            text = { Text(stringResource(SYMR.strings.sumi_error_details)) },
+                            text = { Text(stringResource(SYMR.strings.translation_error_details)) },
                             onClick = {
                                 onDetails()
                                 menu = false

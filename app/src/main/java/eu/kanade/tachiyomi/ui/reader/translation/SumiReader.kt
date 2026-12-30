@@ -284,7 +284,7 @@ object SumiReader {
             .setPositiveButton(android.R.string.ok, null)
             .setNeutralButton(android.R.string.copy) { _, _ ->
                 val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                cm.setPrimaryClip(ClipData.newPlainText("Sumi error", text))
+                cm.setPrimaryClip(ClipData.newPlainText("Translation error", text))
             }
             .show()
     }

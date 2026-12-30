@@ -241,7 +241,7 @@ object SettingsTranslationScreen : Screen {
                 }
                 item { GroupSpacer() }
 
-                // Compression: one format + quality shared by upload and download (D9)
+                // Compression: one format + quality shared by upload and download
                 item { GroupHeader(stringResource(SYMR.strings.translation_compression)) }
                 item {
                     ListPreferenceRow(
@@ -647,9 +647,9 @@ private fun <T> ListPreferenceDialog(
 }
 
 /**
- * D29 source picker: one row per source (tri-state checkbox: all/some/none of its languages),
+ * Source picker: one row per source (tri-state checkbox: all/some/none of its languages),
  * expandable to one switch per language; the checkbox selects all languages unless all are selected. Ids selected earlier but no longer installed are kept.
- * Nothing selected = every source (D22).
+ * Nothing selected = every source.
  */
 @Composable
 private fun SourcePickerRow(

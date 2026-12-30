@@ -60,7 +60,7 @@ data class SumiJobState(
     }
 }
 
-/** D19 position keys, computed on the phone. */
+/** Position keys, computed on the phone. */
 object SumiPositionKeys {
     fun sha256Hex(bytes: ByteArray): String =
         MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
@@ -90,7 +90,7 @@ object SumiSourceLang {
     }
 }
 
-/** D9 auto rule: send the original unless a re-encode at the shared format/quality is smaller. */
+/** Auto rule: send the original unless a re-encode at the shared format/quality is smaller. */
 object UploadRule {
     fun interface Encoder {
         /** Returns the re-encoded bytes, or null when the image can't be decoded/encoded. */
@@ -100,8 +100,8 @@ object UploadRule {
     data class Choice(val bytes: ByteArray, val reencoded: Boolean)
 
     /**
-     * P7: an already-lossy page (JPEG, lossy WebP) re-encoded at quality >= [PASSTHROUGH_QUALITY] only
-     * adds loss and is not smaller (P0b/P0b2), so it is sent as-is without paying a full decode+encode
+     * an already-lossy page (JPEG, lossy WebP) re-encoded at quality >= [PASSTHROUGH_QUALITY] only
+     * adds loss and is not smaller, so it is sent as-is without paying a full decode+encode
      * (~2.4 s per page on the M52). PNG and other sources still try the re-encode.
      */
     fun choose(original: ByteArray, format: String, quality: Int, encoder: Encoder): Choice {
@@ -134,7 +134,7 @@ data class SumiFailure(
     val requestId: String? = null,
     val retryAfterSeconds: Long? = null,
 ) {
-    /** D8: deterministic server-fetch failures blacklist the source; network errors never do. */
+    /** Deterministic server-fetch failures blacklist the source; network errors never do. */
     val blacklistsSource: Boolean get() = code == "fetch_forbidden" || code == "fetch_bad_image"
 }
 

@@ -34,7 +34,7 @@ object TranslationReaderUi {
         MangaTranslateMode.OFF to MR.strings.off,
     )
 
-    /** Bottom-bar chapter toggle; hidden by "Show translate button in reader" (D29). */
+    /** Bottom-bar chapter toggle; hidden by "Show translate button in reader". */
     @Composable
     fun ChapterButton(vm: ReaderViewModel) {
         val rt = vm.readerTranslation
@@ -56,7 +56,7 @@ object TranslationReaderUi {
         }
     }
 
-    /** Page long-press: always offers a manual translate, independent of filters and the button (D22, D29). */
+    /** Page long-press: always offers a manual translate, independent of filters and the button. */
     @Composable
     fun PageToggle(vm: ReaderViewModel, page: ReaderPage, onDone: () -> Unit) {
         val rt = vm.readerTranslation
@@ -79,7 +79,7 @@ object TranslationReaderUi {
         }
     }
 
-    /** Reader settings sheet, "For this series": auto-translate Default / On / Off (D22). */
+    /** Reader settings sheet, "For this series": auto-translate Default / On / Off. */
     @Composable
     fun SeriesMode(vm: ReaderViewModel) {
         val rt = vm.readerTranslation

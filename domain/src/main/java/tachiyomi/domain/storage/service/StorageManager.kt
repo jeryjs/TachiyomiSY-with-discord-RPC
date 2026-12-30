@@ -89,7 +89,7 @@ class StorageManager(
     }
     // SY <--
 
-    // Sumi --> translated pages, keyed by chapter id (D10)
+    // Sumi --> translated pages, keyed by chapter id
     fun getTranslationsDirectory(): UniFile? {
         return getChildDirectory(TRANSLATIONS_PATH)
     }

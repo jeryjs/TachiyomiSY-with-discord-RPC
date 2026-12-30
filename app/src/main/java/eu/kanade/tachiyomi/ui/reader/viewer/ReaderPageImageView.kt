@@ -60,7 +60,7 @@ open class ReaderPageImageView @JvmOverloads constructor(
 
     private var pageView: View? = null
 
-    // Sumi --> P5 live overlay: page view for coordinate mapping, SSIV pan/zoom notifications
+    // Sumi --> live overlay: page view for coordinate mapping, SSIV pan/zoom notifications
     val translationPageView: View? get() = pageView
     var translationStateChanged: (() -> Unit)? = null
     // Sumi <--

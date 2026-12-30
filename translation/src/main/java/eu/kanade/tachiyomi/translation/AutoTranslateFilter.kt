@@ -2,10 +2,10 @@ package eu.kanade.tachiyomi.translation
 
 import java.util.Locale
 
-/** Per-manga auto-translate override (D22), set in the reader's settings sheet. */
+/** Per-manga auto-translate override, set in the reader's settings sheet. */
 enum class MangaTranslateMode { DEFAULT, ON, OFF }
 
-/** Snapshot of the prefs that gate auto-translate (D22). */
+/** Snapshot of the prefs that gate auto-translate. */
 data class AutoTranslateSettings(
     val enabled: Boolean,
     val autoTranslate: Boolean,
@@ -13,7 +13,7 @@ data class AutoTranslateSettings(
 )
 
 /**
- * Pure auto-translate decision for reading and downloads (D22 revised). Manual "Translate" ignores it.
+ * Pure auto-translate decision for reading and downloads. Manual "Translate" ignores it.
  *
  * Order: master switch off → never; per-manga On/Off → wins over everything below; auto-translate
  * off → never; sources selected → only those (none selected = every source); finally skip when the

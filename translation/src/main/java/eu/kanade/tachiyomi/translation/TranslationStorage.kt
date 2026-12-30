@@ -13,8 +13,8 @@ import tachiyomi.core.common.preference.PreferenceStore
 import tachiyomi.domain.storage.service.StorageManager
 
 /**
- * D10 storage root `<base>/translations` and its delete paths (called from DownloadManager), plus the
- * P6 chapter states: fully translated chapters, chapters whose original was deleted, and chapters a
+ * Storage root `<base>/translations` and its delete paths (called from DownloadManager), plus the
+ * Chapter states: fully translated chapters, chapters whose original was deleted, and chapters a
  * manual "Translate" asked for before they were downloaded. Small id sets in private prefs, so the
  * chapter list never scans storage.
  */

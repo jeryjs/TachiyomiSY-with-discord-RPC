@@ -79,7 +79,7 @@ object SumiProtocol {
         ignoreUnknownKeys = true
         encodeDefaults = true
 
-        // Absent, not null: older servers rejected `"x": null` (P4b).
+        // Absent, not null: older servers rejected `"x": null`.
         explicitNulls = false
     }
 }

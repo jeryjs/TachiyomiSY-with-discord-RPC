@@ -108,7 +108,7 @@ class ChapterLoader(
             /* SY --> */ manga.ogTitle, /* SY <-- */
             source,
         )
-        // Sumi --> original deleted after translating (D10): read the stored translated pages
+        // Sumi --> original deleted after translating: read the stored translated pages
         if (!isDownloaded) {
             eu.kanade.tachiyomi.ui.reader.translation.TranslatedPageLoader.forChapter(context, chapter)?.let { return it }
         }

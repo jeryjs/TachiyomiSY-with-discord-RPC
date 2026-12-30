@@ -335,7 +335,7 @@ class Downloader(
             // Remove successful download from queue
             if (download.status == Download.State.DOWNLOADED) {
                 removeFromQueue(download)
-                // Sumi --> queue background translation (D22 revised policy)
+                // Sumi --> queue background translation
                 backgroundTranslation.onDownloaded(download.manga, download.chapter, download.source.lang)
                 // Sumi <--
             }

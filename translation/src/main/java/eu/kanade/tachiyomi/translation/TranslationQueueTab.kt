@@ -60,7 +60,7 @@ import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.screens.EmptyScreen
 
 /**
- * P6 "Translations" tab of the download queue screen. The screen keeps its own bar, actions and FAB;
+ * "Translations" tab of the download queue screen. The screen keeps its own bar, actions and FAB;
  * while this tab is selected it shows [Actions], [Fab] and the translation list instead. [Tabs] and
  * [Pager] share one [PagerState] (swipe or tap, like TabbedScreen/Library). Hidden when the master
  * switch is off.
@@ -203,7 +203,7 @@ private fun ReorderableCollectionItemScope.QueueRow(
     onDetails: () -> Unit,
 ) {
     val failed = item.state as? QueuedTranslation.State.Failed
-    // P7c: TalkBack users cannot drag; the row exposes the overflow actions as custom actions
+    // TalkBack users cannot drag; the row exposes the overflow actions as custom actions
     val top = stringResource(MR.strings.action_move_to_top)
     val bottom = stringResource(MR.strings.action_move_to_bottom)
     val cancel = stringResource(MR.strings.action_cancel)

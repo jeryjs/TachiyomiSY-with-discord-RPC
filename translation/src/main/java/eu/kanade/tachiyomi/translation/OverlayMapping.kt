@@ -3,11 +3,11 @@ package eu.kanade.tachiyomi.translation
 import kotlin.math.abs
 
 /**
- * P5: source-pixel rect ([x, y, w, h]) -> overlay view rect ([l, t, r, b] in [out]). Pure math so it
+ * Source-pixel rect ([x, y, w, h]) -> overlay view rect ([l, t, r, b] in [out]). Pure math so it
  * is unit-tested; the :app adapter reads the live values from SSIV / the webtoon strip view.
  * Both return false when the view does not show exactly the protocol image (merged or split pages,
  * rotation, an unknown border crop): the overlay then stays hidden and only the final swap is shown.
- * A pager border crop is supported when the caller knows the crop rect (P7, same rect SSIV computes).
+ * A pager border crop is supported when the caller knows the crop rect (same rect SSIV computes).
  */
 object OverlayMapping {
 

@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test
 import java.io.File
 
 /**
- * P7b: [OverlayMapping.ssivCrop] / [OverlayMapping.ssivSample] are a transcription of SSIV's Decoder
+ * [OverlayMapping.ssivCrop] / [OverlayMapping.ssivSample] are a transcription of SSIV's Decoder
  * (crop_borders) at one exact version. A dependency bump fails here until the arithmetic is re-checked
  * against the new Decoder and [PINNED] is updated.
  */

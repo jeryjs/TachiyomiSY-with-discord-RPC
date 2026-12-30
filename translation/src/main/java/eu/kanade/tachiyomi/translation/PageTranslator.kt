@@ -49,7 +49,7 @@ sealed interface PageTranslation {
     data class Failed(val failure: SumiFailure, val key: PageKey, val atMillis: Long) : PageTranslation
 }
 
-/** P5 stream-mode updates; patches are already decoded off the main thread. */
+/** Stream-mode updates; patches are already decoded off the main thread. */
 sealed interface StreamUpdate {
     data class Snapshot(
         val width: Int,
@@ -84,14 +84,14 @@ class PageTranslator(
     private val encoder: UploadRule.Encoder = AndroidEncoder,
     private val clientFactory: (String, String) -> SumiJobClient = { e, t -> SumiJobClient(e, t) },
     parallel: Int = 2,
-    // P7b: prepareToDraw starts the GPU upload off the main thread (no upload stall on first draw)
+    // prepareToDraw starts the GPU upload off the main thread (no upload stall on first draw)
     private val patchDecoder: (ByteArray) -> Bitmap? = { BitmapFactory.decodeByteArray(it, 0, it.size)?.apply { prepareToDraw() } },
-    /** P7 phase timestamps (logcat in the app, no-op in tests). */
+    /** Phase timestamps (logcat in the app, no-op in tests). */
     private val trace: (String) -> Unit = {},
     /** Image size of the upload (Android decoder in the app, injectable for JVM tests). */
     private val bounds: (ByteArray) -> Pair<Int, Int> = ::androidBounds,
 ) {
-    /** One page in flight, shared by the reader stream, prefetches and one-shot requests (P7b dedupe). */
+    /** One page in flight, shared by the reader stream, prefetches and one-shot requests (dedupe). */
     private class Job(val key: PageKey, val bytes: () -> ByteArray, visible: Boolean) {
         val out = CompletableDeferred<PageTranslation>()
 
@@ -118,7 +118,7 @@ class PageTranslator(
     private val backgroundQ = Channel<Job>(Channel.UNLIMITED)
     private val clientLock = Mutex()
 
-    /** P7: just-finished results served from memory while the (SAF, SD card) cache write runs off the swap path. */
+    /** Just-finished results served from memory while the (SAF, SD card) cache write runs off the swap path. */
     private val recent = object : LinkedHashMap<Pair<Long, Int>, Pair<String, ByteArray>>(8, 0.75f, true) {
         override fun removeEldestEntry(e: MutableMap.MutableEntry<Pair<Long, Int>, Pair<String, ByteArray>>) = size > RECENT
     }
@@ -172,7 +172,7 @@ class PageTranslator(
         return j.out.await()
     }
 
-    /** P6 pause/cancel: pages of [chapterId] not yet sent are dropped (a page the reader asked for stays). */
+    /** Pause/cancel: pages of [chapterId] not yet sent are dropped (a page the reader asked for stays). */
     fun dropBackground(chapterId: Long) {
         for ((k, j) in inflight) {
             if (k.first != chapterId || j.visible || !j.claimed.compareAndSet(false, true)) continue
@@ -194,7 +194,7 @@ class PageTranslator(
     }
 
     /**
-     * P5 stream mode: POST (priority "stream") + SSE. Every event is forwarded as soon as it arrives;
+     * Stream mode: POST (priority "stream") + SSE. Every event is forwarded as soon as it arrives;
      * `done` downloads and caches the final page before [StreamUpdate.Done]. Cancelling the collector
      * cancels the stream and DELETEs the job (refcount -1) unless it already ended.
      */
@@ -205,7 +205,7 @@ class PageTranslator(
             send(StreamUpdate.Done(true, ms()))
             return@channelFlow
         }
-        // P7b: one job per page. A page already in flight (prefetch, another holder) is followed, not re-sent.
+        // one job per page. A page already in flight (prefetch, another holder) is followed, not re-sent.
         val k = key.chapterId to key.pageIndex
         val shown = visible.first()
         var mine: Job? = null
@@ -216,13 +216,13 @@ class PageTranslator(
                 created = true
                 Job(key, bytes, shown).also { it.claimed.set(true) }
             }
-            // P7c: a prefetch no worker has picked up yet is taken over here (no wait behind busy workers)
+            // a prefetch no worker has picked up yet is taken over here (no wait behind busy workers)
             if (created || j.claimed.compareAndSet(false, true)) {
                 mine = j
             } else if (attach(j, shown, ms, last = ++tries >= MAX_ATTACH)) {
                 return@channelFlow
             } else {
-                // P7c: the owner was cancelled or stalled: drop it and run our own job
+                // the owner was cancelled or stalled: drop it and run our own job
                 inflight.remove(k, j)
             }
         }
@@ -237,7 +237,7 @@ class PageTranslator(
         var terminal = false
         val tag = "p=" + key.pageIndex + " "
         try {
-            // P7: a neighbour page (not current) runs as background so it never starves the visible one
+            // a neighbour page (not current) runs as background so it never starves the visible one
             val p = prepare(key, bytes, if (shown) "stream" else "background")
             trace(tag + "prepare ms=" + ms() + " bytes=" + p.upload.size)
             val cl = client().also { c = it }
@@ -270,7 +270,7 @@ class PageTranslator(
                 ended.cancel()
                 trace(tag + "visible ms=" + ms())
             }
-            // P7c: a restarted server forgot the job -> submit again once (same sha/options) and keep streaming
+            // a restarted server forgot the job -> submit again once (same sha/options) and keep streaming
             val resubmit: suspend () -> String = { cl.submit(p.sha, { p.upload }, p.request, confidentPut = false).id.also { jobId = it } }
             cl.events(st.id, inlineLimit(), resubmit).collect { ev ->
                 when (ev) {
@@ -323,10 +323,10 @@ class PageTranslator(
     }.flowOn(Dispatchers.IO)
 
     /**
-     * P7b: [j] is already in flight (background prefetch or another holder): promote it when shown and
+     * [j] is already in flight (background prefetch or another holder): promote it when shown and
      * follow its server job over SSE (the server dedupes by job id and promotes on attach). The result is
      * downloaded once, by the owner; this never submits, uploads, downloads or cancels.
-     * P7c: returns false (caller runs its own job) when the owner was cancelled or makes no progress for
+     * returns false (caller runs its own job) when the owner was cancelled or makes no progress for
      * [OWNER_STALL_MS]; on the [last] attempt it waits like before and always returns true.
      */
     private suspend fun ProducerScope<StreamUpdate>.attach(j: Job, shown: Boolean, ms: () -> Long, last: Boolean): Boolean {
@@ -392,7 +392,7 @@ class PageTranslator(
     }
 
     /**
-     * P7c: long-poll until terminal, surviving a server restart: backoff on unreachable/timeout, and one
+     * long-poll until terminal, surviving a server restart: backoff on unreachable/timeout, and one
      * resubmit (same sha/options) when the server no longer knows the job. [onId] gets a new job id.
      */
     private suspend fun poll(c: SumiJobClient, first: SumiJobState, p: Prepared, onId: (String) -> Unit = {}): SumiJobState {
@@ -464,7 +464,7 @@ class PageTranslator(
         val fmt = formatName()
         val q = prefs.compressionQuality.get()
         val upload = when (prefs.compressionFormat.get()) {
-            // Auto: smallest of both encodes, still never larger than the original (D9).
+            // Auto: smallest of both encodes, still never larger than the original.
             TranslationPreferences.CompressionFormat.AUTO -> listOf("webp", "jpeg")
                 .map { UploadRule.choose(original, it, q, encoder) }
                 .minBy { it.bytes.size }
@@ -554,7 +554,7 @@ class PageTranslator(
     companion object {
         private const val WAIT_S = 30
 
-        /** P7c: an attached waiter gives up on an owner without progress after this long. */
+        /** An attached waiter gives up on an owner without progress after this long. */
         internal var OWNER_STALL_MS = 30_000L
         private const val MAX_ATTACH = 2
         private val POLL_RETRY = setOf("unreachable", "timeout")

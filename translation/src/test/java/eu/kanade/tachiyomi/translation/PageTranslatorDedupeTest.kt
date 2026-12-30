@@ -18,7 +18,7 @@ import java.util.Collections
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
-/** P7b: a visible stream must follow a page already in flight as a prefetch (one job, one upload, one download). */
+/** A visible stream must follow a page already in flight as a prefetch (one job, one upload, one download). */
 class PageTranslatorDedupeTest {
 
     private val key = PageKey(1, 2, 0, online = true, sourceId = 3, mangaUrl = "/m", chapterUrl = "/c", chapterNumber = 1.0, sourceLang = "ja")

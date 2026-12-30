@@ -9,7 +9,7 @@ import android.view.View
 import android.view.animation.AnimationUtils
 
 /**
- * P5: one non-touch view above the page image that composites streamed patches in source-pixel
+ * One non-touch view above the page image that composites streamed patches in source-pixel
  * coordinates through [mapper], in `seq` order (plate under text under sfx). New patches fade in with
  * an alpha ramp on this single view (duration from [ImageSwap.fadeMillis] / [ImageSwap.PATCH_FADE_MS]);
  * onDraw allocates nothing. Block outlines are drawn only when [showBoxes] (debug_boxes) is on.
@@ -34,7 +34,7 @@ class TranslationOverlayView(context: Context) : View(context) {
 
     private val items = ArrayList<Patch>()
 
-    /** P7c: one redraw per frame however many patches arrive; patches of one frame share one fade. */
+    /** One redraw per frame however many patches arrive; patches of one frame share one fade. */
     private var redrawPosted = false
     private val onScreen = android.graphics.Rect()
     private val redraw = Runnable {
@@ -102,10 +102,10 @@ class TranslationOverlayView(context: Context) : View(context) {
         postOnAnimation(redraw)
     }
 
-    /** P7c: holders scrolled off screen never animate (no frames requested for invisible fades). */
+    /** Holders scrolled off screen never animate (no frames requested for invisible fades). */
     private fun visibleOnScreen() = isAttachedToWindow && isShown && getGlobalVisibleRect(onScreen)
 
-    /** P7c: static content composites as one GPU texture while scrolling; fading content draws directly. */
+    /** Static content composites as one GPU texture while scrolling; fading content draws directly. */
     private fun layer(fading: Boolean) {
         val want = if (!fading && items.isNotEmpty()) LAYER_TYPE_HARDWARE else LAYER_TYPE_NONE
         if (layerType != want) setLayerType(want, null)

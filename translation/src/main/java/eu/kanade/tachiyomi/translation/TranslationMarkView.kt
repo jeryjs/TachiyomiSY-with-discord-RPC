@@ -20,7 +20,7 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
-/** The only place with the mark's size, offsets and stroke geometry (owner spec). */
+/** The only place with the mark's size, offsets and stroke geometry. */
 object MarkPlacement {
     const val SIZE_DP = 20
     const val MARGIN_DP = 8
@@ -53,14 +53,14 @@ object MarkPlacement {
 }
 
 /**
- * P5 per-page progress mark (owner spec): one tiny ring at the configured spot (same spot as its
+ * Per-page progress mark: one tiny ring at the configured spot (same spot as its
  * error icon), no text, never blocks touches while working.
  * - Transfer (upload of the page / download of the result): **wavy** ring filled by real bytes.
  * - Queued / unknown total: indeterminate shimmer.
  * - Server: **solid segmented** ring, one segment per started stage (detect, ocr, translate, inpaint,
  *   letter) plus the last one on done.
  * Done fills and fades out (ImageSwap.fadeMillis / PATCH_FADE_MS); failure morphs into the error icon
- * (tap retries, long-press opens the D12 dialog). onDraw allocates nothing; frames are only requested
+ * (tap retries, long-press opens the details dialog). onDraw allocates nothing; frames are only requested
  * while something animates and the view is on screen; static when animators are off or power saver.
  */
 class TranslationMarkView(context: Context) : View(context) {
@@ -121,7 +121,7 @@ class TranslationMarkView(context: Context) : View(context) {
 
     fun newLayoutParams(position: MarkPosition) = MarkPlacement.layoutParams(position, d)
 
-    // P7c: a tap on the failure mark must not also reach the reader's tap zones (it turned the page)
+    // a tap on the failure mark must not also reach the reader's tap zones (it turned the page)
     @android.annotation.SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: android.view.MotionEvent): Boolean {
         if (event.actionMasked == android.view.MotionEvent.ACTION_DOWN && state == State.FAILED) touchOwned = true
@@ -330,11 +330,11 @@ class TranslationMarkView(context: Context) : View(context) {
     }
 
     companion object {
-        /** P7c, main thread only: a failure mark took the current gesture. */
+        /** main thread only: a failure mark took the current gesture. */
         private var touchOwned = false
 
         /**
-         * P7c: the reader's gesture detector skips a gesture the failure mark consumed (call after the
+         * the reader's gesture detector skips a gesture the failure mark consumed (call after the
          * children got [ev]). Cleared on up/cancel.
          */
         fun ownsTouch(ev: android.view.MotionEvent): Boolean {

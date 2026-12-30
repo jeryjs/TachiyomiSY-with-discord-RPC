@@ -22,7 +22,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
-/** P7c: attached waiters never hang on a dead owner; a restarted server's forgotten job is resubmitted. */
+/** Attached waiters never hang on a dead owner; a restarted server's forgotten job is resubmitted. */
 class PageTranslatorRecoveryTest {
 
     private val key = PageKey(1, 2, 0, online = true, sourceId = 3, mangaUrl = "/m", chapterUrl = "/c", chapterNumber = 1.0, sourceLang = "ja")

@@ -39,21 +39,21 @@ import java.io.InputStream
 import java.util.WeakHashMap
 
 /**
- * Translation (P4/P5): the only :app code of reader translation. Maps reader types to :translation
+ * Translation layer: the only :app code of reader translation. Maps reader types to :translation
  * [PageKey]s and views to overlay mappers; viewers call it from tiny `// Sumi -->` hooks. The
  * WebGPU viewer has no hook, so it always shows originals.
  */
 object TranslationReader {
 
 
-    /** P7: border-crop rect SSIV shows for a pager overlay (null = whole image / not known yet). */
+    /** Border-crop rect SSIV shows for a pager overlay (null = whole image / not known yet). */
     private class CropBox {
         @Volatile var rect: IntArray? = null
     }
 
     private val pagerCrops = WeakHashMap<StreamOverlay, CropBox>()
 
-    /** P7c: the prefetch wait of each reader; replaced on every page change. */
+    /** The prefetch wait of each reader; replaced on every page change. */
     private val prefetchJobs = WeakHashMap<ReaderViewModel, Job>()
 
     private fun source(page: ReaderPage): ReaderPage = (page as? InsertPage)?.parent ?: page
@@ -82,7 +82,7 @@ object TranslationReader {
         return combine(page.statusFlow, vm.readerTranslation.pageVersion(p.chapter.chapter.id, p.index)) { s, _ -> s }
     }
 
-    /** P5: the live overlay of one holder's [host]. Pager maps through SSIV, webtoon by width. */
+    /** The live overlay of one holder's [host]. Pager maps through SSIV, webtoon by width. */
     fun overlay(host: ReaderPageImageView, vm: ReaderViewModel, webtoon: Boolean): StreamOverlay {
         val pt = PointF()
         val box = if (webtoon) null else CropBox()
@@ -153,7 +153,7 @@ object TranslationReader {
         decide(vm, page)
         if (!rt.wantsTranslation(key)) return original.also { overlay?.stop() }
         val t0 = System.nanoTime()
-        // P7b: cache lookups touch SAF (binder calls): off the main thread, webtoon binds run on Main
+        // cache lookups touch SAF (binder calls): off the main thread, webtoon binds run on Main
         withContext(Dispatchers.IO) { rt.cachedStream(key) }?.let { open ->
             overlay?.keep(key)
             log(key, "cache", t0)
@@ -181,7 +181,7 @@ object TranslationReader {
     }
 
     /**
-     * P7: with crop_borders the pager shows SSIV's cropped region; compute the same rect (same
+     * with crop_borders the pager shows SSIV's cropped region; compute the same rect (same
      * library calls and sampling as SSIV's Decoder) off the main thread, then redraw the overlay.
      */
     private fun trackCrop(vm: ReaderViewModel, box: CropBox, overlay: StreamOverlay, bytes: ByteArray) {
@@ -204,7 +204,7 @@ object TranslationReader {
         }
     }
 
-    /** Auto-translate decision for the page's manga (D22); memoized per manga in ReaderTranslation. */
+    /** Auto-translate decision for the page's manga; memoized per manga in ReaderTranslation. */
     private suspend fun decide(vm: ReaderViewModel, page: ReaderPage) {
         val mangaId = source(page).chapter.chapter.mangaId
         val manga = vm.state.value.mergedManga?.get(mangaId) ?: vm.manga ?: return
@@ -218,8 +218,8 @@ object TranslationReader {
     }
 
     /**
-     * P7: background (lowest priority) translation of the next N loaded pages, continuing into the next
-     * chapter when enabled and the reader has loaded it. P7c: a page the loader is still fetching is queued
+     * background (lowest priority) translation of the next N loaded pages, continuing into the next
+     * chapter when enabled and the reader has loaded it. A page the loader is still fetching is queued
      * once it becomes Ready (it used to be skipped, so online chapters never prefetched); nothing triggers
      * extra source traffic. The wait is cancelled on the next page change. The visible page always goes
      * first (stream priority on the server).
@@ -238,7 +238,7 @@ object TranslationReader {
                 launch {
                     if (p.statusFlow.first { it == Page.State.Ready || it is Page.State.Error } != Page.State.Ready) return@launch
                     val fn = p.stream ?: return@launch
-                    // P7c: page select runs before any holder resolves -> decide the manga here too (memoized),
+                    // page select runs before any holder resolves -> decide the manga here too (memoized),
                     // else wantsTranslation is still false and nothing was ever prefetched on a fresh open.
                     decide(vm, p)
                     val key = key(vm, p) ?: return@launch
@@ -260,7 +260,7 @@ object TranslationReader {
         return vm.readerTranslation.retry(p.chapter.chapter.id, p.index)
     }
 
-    /** Long-press on the error layout opens the D12 details dialog with Copy. */
+    /** Long-press on the error layout opens the details dialog with Copy. */
     fun bindError(view: View, vm: ReaderViewModel, error: Throwable?) {
         val failed = (error as? TranslationPageException)?.failed
         if (failed == null) {
@@ -274,7 +274,7 @@ object TranslationReader {
         }
     }
 
-    /** D12 details dialog (error layout long-press and the stream mark long-press). */
+    /** Details dialog (error layout long-press and the stream mark long-press). */
     fun showDetails(context: Context, vm: ReaderViewModel, failed: PageTranslation.Failed) {
         val sourceName = vm.state.value.source?.name ?: "-"
         val text = TranslationErrorDetails.format(failed, sourceName, vm.readerTranslation.serverVersion())

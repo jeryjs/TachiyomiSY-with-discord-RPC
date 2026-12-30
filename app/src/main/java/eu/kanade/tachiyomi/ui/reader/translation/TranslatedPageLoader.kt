@@ -9,7 +9,7 @@ import eu.kanade.tachiyomi.ui.reader.model.ReaderChapter
 import eu.kanade.tachiyomi.ui.reader.model.ReaderPage
 import mihon.core.metro.metroGraph
 
-/** Translation (P6, D10): a chapter whose original was deleted after translating reads its stored translated pages. */
+/** Translation: a chapter whose original was deleted after translating reads its stored translated pages. */
 internal class TranslatedPageLoader(private val files: List<UniFile>) : PageLoader() {
 
     override var isLocal: Boolean = true

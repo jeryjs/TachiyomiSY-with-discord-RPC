@@ -57,7 +57,7 @@ internal fun backgroundTranslation(): BackgroundTranslation {
 }
 
 /**
- * D11 revised chapter button: the app's download indicator ([indicator]) until the chapter is queued,
+ * Chapter button: the app's download indicator ([indicator]) until the chapter is queued,
  * translating, failed or translated; then a translated variant of the same button. "Translate" /
  * "Delete translation" join the indicator's menu ([indicator] gets them) and are a11y custom actions.
  * Hidden entirely (plain [indicator]) while the master switch is off.
@@ -262,7 +262,7 @@ private fun TranslatedButton(
     }
 }
 
-/** D12: tap retries, long-press shows the details. */
+/** Tap retries, long-press shows the details. */
 @Composable
 private fun FailedButton(enabled: Boolean, item: QueuedTranslation, bt: BackgroundTranslation, modifier: Modifier) {
     var details by remember { mutableStateOf(false) }
@@ -277,7 +277,7 @@ private fun FailedButton(enabled: Boolean, item: QueuedTranslation, bt: Backgrou
     if (details) TranslationDetailsDialog(bt.details(item)) { details = false }
 }
 
-/** D12 details dialog with Copy (same text as the reader's, P4). */
+/** Details dialog with Copy (same text as the reader's). */
 @Composable
 fun TranslationDetailsDialog(text: String, onDismiss: () -> Unit) {
     val clipboard = LocalClipboardManager.current

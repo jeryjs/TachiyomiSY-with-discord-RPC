@@ -4,7 +4,7 @@ import dev.zacsweers.metro.Inject
 import tachiyomi.domain.manga.model.Manga
 
 /**
- * The one D22 entry point for the reader and the downloader: current prefs, the manga's language
+ * The single entry point for the reader and the downloader: current prefs, the manga's language
  * hint and its per-manga mode (a plain pref keyed by manga id, so any caller holding the [Manga]
  * reads it reliably). Local DB and prefs only, no network.
  */

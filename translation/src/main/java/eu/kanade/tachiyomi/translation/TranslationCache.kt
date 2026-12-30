@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 /**
- * D10 storage: `<base>/translations/<chapterId>/<pageIndex>.<ext>` keyed by ids (survives renames,
+ * Translation storage: `<base>/translations/<chapterId>/<pageIndex>.<ext>` keyed by ids (survives renames,
  * CBZ-agnostic) + `index.json` per chapter (source hash, job id, result hash, options key).
  * Online chapters are size-capped (LRU by chapter); downloaded chapters are kept until the chapter is deleted.
  */
@@ -112,7 +112,7 @@ class TranslationCache(
             .mapNotNull { dir.findFile(fileName(it.page, it.ext)) }
     }
 
-    /** P7: this exact source image was sent before (retranslate / options change): the server likely has it. */
+    /** This exact source image was sent before (retranslate / options change): the server likely has it. */
     fun knowsSource(chapterId: Long, sourceSha: String): Boolean =
         loadIndex(chapterId).entries.values.any { it.source == sourceSha }
 

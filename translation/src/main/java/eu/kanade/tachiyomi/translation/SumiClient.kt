@@ -30,7 +30,7 @@ sealed interface SumiInfoResult {
 }
 
 /**
- * Minimal Sumi protocol client for P3b: `GET /v1/info` with a Bearer token and timeouts.
+ * Minimal Sumi protocol client for `GET /v1/info` with a Bearer token and timeouts.
  *
  * Jobs, blobs and SSE are intentionally not implemented yet.
  */

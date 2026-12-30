@@ -31,7 +31,7 @@ data class QueuedTranslation(val task: TranslationTask, val state: State = State
         data object Queued : State
         data class Running(val done: Int, val total: Int) : State
 
-        /** [failed]: first failed page (D12 details); null when the chapter itself could not be opened. */
+        /** [failed]: first failed page (Details); null when the chapter itself could not be opened. */
         data class Failed(val failed: PageTranslation.Failed?, val message: String, val failedPages: Int = 0) : State
     }
 }
@@ -54,10 +54,10 @@ interface DownloadedChapters {
 }
 
 /**
- * P6 background queue, the translation twin of the downloader queue: ordered, persisted, one chapter at
+ * Background queue, the translation twin of the downloader queue: ordered, persisted, one chapter at
  * a time. A chapter's pages go to [translatePage] together; the page translator caps requests in flight
  * (priority background) and lets reader pages jump ahead. A chapter counts as translated only when every
- * page succeeded; only then may its original be deleted (D10: never replace with something worse).
+ * page succeeded; only then may its original be deleted (never replace a good page with a worse one).
  */
 class TranslationQueue(
     private val store: TranslationQueueStore,
@@ -132,7 +132,7 @@ class TranslationQueue(
         persist()
     }
 
-    /** Tap-retry (D12): a failed chapter goes back to the queue; already translated pages come from the cache. */
+    /** Tap-retry (error details): a failed chapter goes back to the queue; already translated pages come from the cache. */
     fun retry(chapterId: Long) = synchronized(lock) {
         _queue.update { q ->
             q.map {
@@ -244,7 +244,7 @@ class TranslationQueue(
     private fun persist() = store.save(_queue.value.map { it.task })
 }
 
-/** D22 revised download hook: master switch, then a pending manual "Translate", then the policy. */
+/** Download hook: master switch, then a pending manual "Translate", then the policy. */
 class DownloadTranslateHook(
     private val enabled: () -> Boolean,
     private val consumeForced: (chapterId: Long) -> Boolean,

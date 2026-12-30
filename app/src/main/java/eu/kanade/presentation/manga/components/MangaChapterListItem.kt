@@ -184,7 +184,7 @@ fun MangaChapterListItem(
                 }
             }
 
-            // Sumi --> D11 revised: translated state + Translate / Delete translation
+            // Sumi --> translated state + Translate / Delete translation
             eu.kanade.tachiyomi.translation.TranslationChapterButton(
                 chapterId = chapterId,
                 enabled = downloadIndicatorEnabled,

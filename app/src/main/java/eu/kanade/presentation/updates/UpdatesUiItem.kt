@@ -336,7 +336,7 @@ private fun UpdatesUiItem(
                 )
             }
 
-            // Sumi --> D11 revised: translated state + Translate / Delete translation
+            // Sumi --> translated state + Translate / Delete translation
             eu.kanade.tachiyomi.translation.TranslationChapterButton(
                 chapterId = update.chapterId,
                 enabled = onDownloadChapter != null,

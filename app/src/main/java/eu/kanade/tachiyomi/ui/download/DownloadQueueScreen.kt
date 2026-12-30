@@ -59,7 +59,7 @@ object DownloadQueueScreen : Screen() {
             derivedStateOf { downloadList.sumOf { it.downloads.size } }
         }
 
-        // Sumi --> P6 Translations tab (hidden when the master switch is off)
+        // Sumi --> Translations tab (hidden when the master switch is off)
         val translationTab = eu.kanade.tachiyomi.translation.rememberTranslationQueueTab()
         // Sumi <--
         val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior(rememberTopAppBarState())

@@ -111,7 +111,7 @@ class SumiJobClient(
         call(req(url("v1/blobs/$sha256")).get().build()) { resp ->
             if (!resp.isSuccessful) throw failure(resp, resp.body.string())
             if (onProgress == null) return@call resp.body.bytes()
-            // P5: real received bytes, throttled; unknown length -> indeterminate
+            // real received bytes, throttled; unknown length -> indeterminate
             val total = resp.body.contentLength()
             val t = ProgressThrottle(onProgress)
             val src = resp.body.source()
@@ -124,7 +124,7 @@ class SumiJobClient(
     /**
      * Uploads (if needed) and creates the job.
      * [confidentPut]: client knows the server can't have it (first read) → PUT then POST (2 RTT).
-     * Otherwise optimistic POST; on blob_missing PUT and POST again (1 RTT on a hit). Never HEADs (D25).
+     * Otherwise optimistic POST; on blob_missing PUT and POST again (1 RTT on a hit). Never HEADs.
      */
     suspend fun submit(
         sha256: String,
@@ -176,7 +176,7 @@ class SumiJobClient(
                 }
                 null
             } catch (e: SumiException) {
-                // P7c: a restarted server forgot the job (in-memory): the owner submits it again, once.
+                // a restarted server forgot the job (in-memory): the owner submits it again, once.
                 if (e.failure.code == "not_found" && drops > 0 && resubmit != null && !resubmitted) {
                     resubmitted = true
                     jobId = resubmit()
@@ -193,7 +193,7 @@ class SumiJobClient(
                     SumiFailure("unreachable", "Stream closed before the page finished", retryable = true),
                 )
             }
-            // P7c: back off while the server is down/restarting (immediate retries burned all attempts)
+            // back off while the server is down/restarting (immediate retries burned all attempts)
             kotlinx.coroutines.delay(minOf(RECONNECT_BASE_MS shl (drops - 1), RECONNECT_MAX_MS))
         }
     }
@@ -294,7 +294,7 @@ class SumiJobClient(
 }
 
 /**
- * P5 transfer progress: reports a fraction only on a [step] change, on completion, or once (-1) when
+ * Transfer progress: reports a fraction only on a [step] change, on completion, or once (-1) when
  * the total is unknown, so byte callbacks never flood the UI.
  */
 class ProgressThrottle(private val onProgress: (Float) -> Unit, private val step: Float = MarkPlacement.REDRAW_STEP) {

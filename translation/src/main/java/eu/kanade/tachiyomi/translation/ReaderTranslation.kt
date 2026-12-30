@@ -19,8 +19,8 @@ import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Reader-side state of one-shot translation (P4): per-chapter on/off (D22 default, reader toggle),
- * per-page override (long-press "Translate page" / "Show original page"), per-manga mode (D22), failures for tap-retry / long-press details (D12), visible-page priority.
+ * Reader-side state of one-shot translation: per-chapter on/off (default on, reader toggle),
+ * per-page override (long-press "Translate page" / "Show original page"), per-manga mode, failures for tap-retry / long-press error details, visible-page priority.
  * The :app adapter maps ReaderPage <-> [PageKey]; holders re-render when [pageVersion] changes.
  */
 @Inject
@@ -60,7 +60,7 @@ class ReaderTranslation(
     private val currentFlow = MutableStateFlow<Pair<Long, Int>?>(null)
     private val current: Pair<Long, Int>? get() = currentFlow.value
 
-    /** P7: true while [key] is the page the reader shows (drives stream vs background priority). */
+    /** true while [key] is the page the reader shows (drives stream vs background priority). */
     fun visibleFlow(key: PageKey): Flow<Boolean> =
         currentFlow.map { isVisible(it, key) }.distinctUntilChanged()
 
@@ -83,7 +83,7 @@ class ReaderTranslation(
         _tick.update { it + 1 }
     }
 
-    /** Reader default per manga = [AutoTranslatePolicy] (D22); the reader toggle wins per chapter. */
+    /** Reader default per manga = [AutoTranslatePolicy]; the reader toggle wins per chapter. */
     suspend fun decideManga(manga: tachiyomi.domain.manga.model.Manga, sourceLang: String?, modeMangaId: Long = manga.id) {
         if (mangaDefault.containsKey(manga.id)) return
         val d = policy.decide(manga, sourceLang, modeMangaId)
@@ -91,7 +91,7 @@ class ReaderTranslation(
         if (mangaDefault.putIfAbsent(manga.id, d.translate) == null) _tick.update { it + 1 }
     }
 
-    /** Reader settings sheet: per-manga Default/On/Off (D22). Resets this session's toggles. */
+    /** Reader settings sheet: per-manga Default/On/Off. Resets this session's toggles. */
     fun setMangaMode(mangaId: Long, mode: MangaTranslateMode) {
         prefs.mangaMode(mangaId).set(mode)
         mangaDefault.clear()
@@ -120,7 +120,7 @@ class ReaderTranslation(
     fun isPageTranslated(chapterId: Long, mangaId: Long, pageIndex: Int) =
         enabled && (pageOverride[chapterId to pageIndex] ?: isActive(chapterId, mangaId))
 
-    /** Page long-press: "Translate page" works regardless of filters and the bottom-bar button (D22, D29). */
+    /** Page long-press: "Translate page" works regardless of filters and the bottom-bar button. */
     fun setPageTranslated(chapterId: Long, pageIndex: Int, translated: Boolean) {
         pageOverride[chapterId to pageIndex] = translated
         bump(chapterId, pageIndex)
@@ -140,7 +140,7 @@ class ReaderTranslation(
         return had
     }
 
-    /** A chapter whose original was deleted (D10) already shows its translated pages. */
+    /** A chapter whose original was deleted already shows its translated pages. */
     fun wantsTranslation(key: PageKey): Boolean =
         isPageTranslated(key.chapterId, key.mangaId, key.pageIndex) && !storage.isOriginalDeleted(key.chapterId)
 
@@ -163,11 +163,11 @@ class ReaderTranslation(
     /** Background prefetch; failures are not recorded (the visible request retries). */
     fun prefetch(key: PageKey, original: () -> ByteArray) {
         if (!wantsTranslation(key) || failures.containsKey(key.chapterId to key.pageIndex)) return
-        // P7b: the cache check reads storage (SAF): never on the main thread. translate() joins a page in flight.
+        // the cache check reads storage (SAF): never on the main thread. translate() joins a page in flight.
         scope.launch { if (translator.cached(key) == null) translator.translate(key, visibleNow = false, bytes = original) }
     }
 
-    /** P5: a streamed page finished (result cached): re-render it, which swaps in the final image. */
+    /** A streamed page finished (result cached): re-render it, which swaps in the final image. */
     fun refresh(key: PageKey) = bump(key.chapterId, key.pageIndex)
 
     fun serverVersion(): String? = SumiInfoCache.decode(prefs.infoCache.get())?.server
@@ -180,7 +180,7 @@ class ReaderTranslation(
 class TranslationPageException(val failed: PageTranslation.Failed) :
     Exception("Translation failed (${failed.failure.code}): ${failed.failure.message}")
 
-/** Long-press details text (D12). */
+/** Long-press details text. */
 object TranslationErrorDetails {
     fun format(failed: PageTranslation.Failed, sourceName: String, serverVersion: String?): String {
         val f = failed.failure

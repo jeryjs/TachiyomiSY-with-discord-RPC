@@ -4,7 +4,7 @@ import kotlinx.coroutines.CancellationException
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * D10 "Delete original" through the app's normal chapter delete (DownloadManager.deleteChapters: category /
+ * "Delete original" through the app's normal chapter delete (DownloadManager.deleteChapters: category /
  * bookmark filters, queue, tmp dirs, cache, empty manga dir). That path also deletes translations through the
  * Translation hook, so a chapter whose original is being deleted is protected for the duration of the call.
  * The "original deleted" mark is set before the delete (a crash mid-delete still reads translations) and

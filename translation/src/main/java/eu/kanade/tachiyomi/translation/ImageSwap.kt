@@ -11,7 +11,7 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 
 /**
- * Translation (P4c): swaps a reader page image without a black frame. Before a re-render the holder calls
+ * Translation: swaps a reader page image without a black frame. Before a re-render the holder calls
  * [cover], which puts a snapshot of what [host] shows on top; once the new image is decoded,
  * [reveal] fades the snapshot out as one hardware layer (no per-frame drawing). The swap is
  * instant when system animations are off or power saver is on. The first load of a page is
@@ -112,7 +112,7 @@ class ImageSwap(private val host: FrameLayout) {
         /** Translated/original swap. */
         const val SWAP_FADE_MS = 150L
 
-        /** P5 streamed bubble patches. */
+        /** Streamed bubble patches. */
         const val PATCH_FADE_MS = 120L
 
         /** Longest a snapshot may wait for the new image. */
@@ -128,7 +128,7 @@ class ImageSwap(private val host: FrameLayout) {
         internal fun policy(animatorsEnabled: Boolean, powerSave: Boolean, ms: Long): Long =
             if (animatorsEnabled && !powerSave) ms else 0L
 
-        /** P5: fades a freshly added overlay patch in, as one hardware layer. */
+        /** Fades a freshly added overlay patch in, as one hardware layer. */
         fun fadeIn(view: View, ms: Long = PATCH_FADE_MS) {
             view.animate().cancel()
             val duration = fadeMillis(view.context, ms)

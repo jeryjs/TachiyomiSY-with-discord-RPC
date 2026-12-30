@@ -12,8 +12,8 @@ import tachiyomi.i18n.sy.SYMR
 /**
  * Preferences of the translation connector.
  *
- * Defaults follow docs/DECISIONS.md: off by default, WebP 95 shared by upload and download (D9),
- * streaming on (D6), auto-translate on (D29; the master switch is off), "server" context depth (D19).
+ * Defaults: off by default, WebP 95 shared by upload and download,
+ * streaming on, auto-translate on (the master switch is off), "server" context depth.
  */
 @Inject
 @SingleIn(AppScope::class)
@@ -33,20 +33,20 @@ class TranslationPreferences(
     /** BCP-47 tag. The choices come from `/v1/info` once a server connection exists. */
     val targetLanguage: Preference<String> = preferenceStore.getString("pref_translation_target_language", "en")
 
-    /** Shared by upload and download (D9). */
+    /** Shared by upload and download. */
     val compressionFormat: Preference<CompressionFormat> = preferenceStore.getEnum(
         "pref_translation_compression_format",
         CompressionFormat.WEBP,
     )
 
-    /** Shared by upload and download (D9). */
+    /** Shared by upload and download. */
     val compressionQuality: Preference<Int> = preferenceStore.getInt("pref_translation_compression_quality", 95)
 
-    /** Reader stream mode (D6). */
+    /** Reader stream mode. */
     val stream: Preference<Boolean> = preferenceStore.getBoolean("pref_translation_stream", true)
 
     /** Outline detected bubbles: live overlay and final page (server option `debug_boxes`). */
-    // P7: pages ahead of the current one translated in the background (0 = off)
+    // pages ahead of the current one translated in the background (0 = off)
     val prefetchPages: Preference<Int> = preferenceStore.getInt("pref_translation_prefetch_pages", 3)
 
     val prefetchNextChapter: Preference<Boolean> = preferenceStore.getBoolean("pref_translation_prefetch_next_chapter", false)
@@ -59,26 +59,26 @@ class TranslationPreferences(
         MarkPosition.BOTTOM_CENTER,
     )
 
-    /** Auto-translate while reading and after download (D22, D29). */
+    /** Auto-translate while reading and after download. */
     val autoTranslate: Preference<Boolean> =
         preferenceStore.getBoolean("pref_translation_auto_translate", true)
 
-    /** Source ids (as strings) to auto-translate (D22). Empty (default) = every source. */
+    /** Source ids (as strings) to auto-translate. Empty (default) = every source. */
     val autoTranslateSources: Preference<Set<String>> =
         preferenceStore.getStringSet("pref_translation_auto_translate_sources", emptySet())
 
-    /** Bottom-bar chapter button (D29). Page long-press "Translate page" stays either way. */
+    /** Bottom-bar chapter button. Page long-press "Translate page" stays either way. */
     val showReaderButton: Preference<Boolean> = preferenceStore.getBoolean("pref_translation_reader_button", true)
 
-    /** Per-manga override of the auto-translate rules (D22), set in the reader's settings sheet. */
+    /** Per-manga override of the auto-translate rules, set in the reader's settings sheet. */
     fun mangaMode(mangaId: Long): Preference<MangaTranslateMode> =
         preferenceStore.getEnum("pref_translation_manga_mode_$mangaId", MangaTranslateMode.DEFAULT)
 
-    /** D10: what happens to the downloaded pages once every page of a chapter is translated. */
+    /** what happens to the downloaded pages once every page of a chapter is translated. */
     val afterTranslating: Preference<AfterTranslating> =
         preferenceStore.getEnum("pref_translation_after_translating", AfterTranslating.KEEP_ORIGINAL)
 
-    /** D8: source ids whose images the server must not fetch (deterministic fetch failures). */
+    /** source ids whose images the server must not fetch (deterministic fetch failures). */
     val serverFetchBlacklist: Preference<Set<String>> =
         preferenceStore.getStringSet("pref_translation_fetch_blacklist", emptySet())
 
@@ -89,7 +89,7 @@ class TranslationPreferences(
     )
 
     /**
-     * Cross-page context depth (D19). [CONTEXT_DEPTH_SERVER] uses the server's default depth from
+     * Cross-page context depth. [CONTEXT_DEPTH_SERVER] uses the server's default depth from
      * `/v1/info`; numeric depths up to `context.max_depth` become selectable once `/v1/info` has
      * been fetched.
      */

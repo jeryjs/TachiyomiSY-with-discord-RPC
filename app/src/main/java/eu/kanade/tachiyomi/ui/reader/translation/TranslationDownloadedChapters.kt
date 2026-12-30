@@ -22,7 +22,7 @@ import tachiyomi.domain.source.service.SourceManager
 import java.io.ByteArrayInputStream
 
 /**
- * Translation (P6): downloaded chapters for the background translation queue. Page order matches the reader
+ * Translation: downloaded chapters for the background translation queue. Page order matches the reader
  * (DownloadManager.buildPageList for folders, ArchivePageLoader for CBZ), so page indexes line up with
  * the translations the reader looks up.
  */
@@ -80,7 +80,7 @@ class TranslationDownloadedChapters(
     }
 
     /**
-     * D10 through the app's own chapter delete, so "Delete original" honours the same rules as delete after
+     * Through the app's own chapter delete, so "Delete original" honours the same rules as delete after
      * read (excluded categories, bookmarked chapters) and cleans up like it; the guard keeps the translation.
      */
     override suspend fun deleteOriginal(mangaId: Long, chapterId: Long): Boolean = withContext(Dispatchers.IO) {

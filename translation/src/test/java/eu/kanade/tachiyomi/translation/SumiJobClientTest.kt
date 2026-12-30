@@ -16,7 +16,7 @@ import org.junit.jupiter.api.assertThrows
 
 class SumiJobClientTest {
 
-    // ---- position hashing (D19) ----
+    // ---- position hashing ----
     @Test
     fun `series and chapter key are sha256 of the spec inputs`() {
         // sha256("abc") known vector
@@ -37,7 +37,7 @@ class SumiJobClientTest {
         assertEquals(-1.0, SumiPositionKeys.position(1, "m", "c", Double.NaN, 0).chapter)
     }
 
-    // ---- upload rule (D9) ----
+    // ---- upload rule ----
     @Test
     fun `original is sent unless the re-encode is smaller`() {
         val orig = ByteArray(100) { 1 }
@@ -65,7 +65,7 @@ class SumiJobClientTest {
         assertEquals("jpeg/90", seen)
     }
 
-    // ---- cache keys (D10) ----
+    // ---- cache keys ----
     @Test
     fun `cache keys`() {
         assertEquals("3.webp", TranslationCache.fileName(3, "webp"))

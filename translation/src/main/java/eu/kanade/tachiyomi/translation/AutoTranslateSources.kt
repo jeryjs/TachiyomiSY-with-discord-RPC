@@ -4,10 +4,10 @@ import eu.kanade.tachiyomi.source.Source
 import eu.kanade.tachiyomi.source.online.HttpSource
 import tachiyomi.domain.source.model.StubSource
 
-/** One language variant (= one source id) of a source in the auto-translate picker (D29). */
+/** One language variant (= one source id) of a source in the auto-translate picker. */
 data class AutoTranslateSourceLang(val id: String, val lang: String)
 
-/** A source name with its language variants; the picker's expandable row (D29). */
+/** A source name with its language variants; the picker's expandable row. */
 data class AutoTranslateSourceGroup(val name: String, val languages: List<AutoTranslateSourceLang>) {
 
     fun selectedCount(selected: Collection<String>): Int = languages.count { it.id in selected }

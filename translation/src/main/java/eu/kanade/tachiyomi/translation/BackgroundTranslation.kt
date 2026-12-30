@@ -24,7 +24,7 @@ interface TranslationGraph {
     val translationStorage: TranslationStorage
 }
 
-/** What the chapter button shows (D11 revised). */
+/** What the chapter button shows. */
 sealed interface ChapterTranslationState {
     data object None : ChapterTranslationState
     data object Queued : ChapterTranslationState
@@ -33,7 +33,7 @@ sealed interface ChapterTranslationState {
     data object Translated : ChapterTranslationState
 }
 
-/** P6 entry point: download hook, manual actions, queue control, chapter state. */
+/** Entry point: download hook, manual actions, queue control, chapter state. */
 @Inject
 @SingleIn(AppScope::class)
 class BackgroundTranslation(
@@ -79,7 +79,7 @@ class BackgroundTranslation(
     }
 
     /**
-     * Manual "Translate" (ignores filters, D22). A downloaded chapter is queued now; otherwise it is queued
+     * Manual "Translate" (ignores filters). A downloaded chapter is queued now; otherwise it is queued
      * when its download finishes (the caller starts the download).
      */
     suspend fun translate(chapterId: Long, downloaded: Boolean) {
@@ -116,7 +116,7 @@ class BackgroundTranslation(
         storage.deleteChapters(chapterIds)
     }
 
-    /** DownloadManager hook: a deleted chapter loses its translation too (D10). */
+    /** DownloadManager hook: a deleted chapter loses its translation too. */
     fun onChaptersDeleted(chapterIds: Collection<Long>) =
         deleteTranslations(storage.originalDeleteGuard.deletable(chapterIds))
 
@@ -140,7 +140,7 @@ class BackgroundTranslation(
             }
         }.distinctUntilChanged()
 
-    /** D12 details text for a failed chapter. */
+    /** Details text for a failed chapter. */
     fun details(item: QueuedTranslation): String {
         val s = item.state as? QueuedTranslation.State.Failed ?: return ""
         val head = "Chapter: " + item.task.mangaTitle + " - " + item.task.chapterName + "\n" +

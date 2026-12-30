@@ -9,7 +9,7 @@ import tachiyomi.domain.manga.model.Manga
 import java.util.Locale
 
 /**
- * Per-manga content language for [AutoTranslateFilter] (D22). Only E-Hentai-based manga have one:
+ * Per-manga content language for [AutoTranslateFilter]. Only E-Hentai-based manga have one:
  * SY stores the gallery's "Language" row in [EHentaiSearchMetadata.language] (suffix "TR" split off
  * into `translated`) and the `language:` namespace tags. Reads the local DB only, no network.
  */

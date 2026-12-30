@@ -14,7 +14,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 
 /**
- * P5: the live stream of one reader page holder. Owns the [TranslationOverlayView] (patches, debug
+ * The live stream of one reader page holder. Owns the [TranslationOverlayView] (patches, debug
  * boxes) and the [TranslationMarkView] (progress / failure) inside [host], above [pageView].
  * Every update is applied the moment it arrives (no batching, no delays). On `done` the holder
  * re-renders from the cache; the overlay is dropped in [onImageShown], under the ImageSwap cover.

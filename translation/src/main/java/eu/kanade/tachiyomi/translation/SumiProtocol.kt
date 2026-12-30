@@ -7,7 +7,7 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 /**
- * kotlinx.serialization models for the Sumi protocol v1 (see `docs/PROTOCOL.md`).
+ * kotlinx.serialization models for the Sumi protocol v1.
  *
  * Only `GET /v1/info` and the shared error object are modelled here; jobs and SSE come later.
  */

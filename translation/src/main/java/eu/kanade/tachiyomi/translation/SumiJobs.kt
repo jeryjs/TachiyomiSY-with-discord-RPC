@@ -4,7 +4,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import java.security.MessageDigest
 
-/** Protocol v1 job models (docs/PROTOCOL.md "POST /v1/jobs", "Job state"). */
+/** Protocol v1 job models ("POST /v1/jobs", "Job state"). */
 @Serializable
 data class SumiPosition(
     val series: String,

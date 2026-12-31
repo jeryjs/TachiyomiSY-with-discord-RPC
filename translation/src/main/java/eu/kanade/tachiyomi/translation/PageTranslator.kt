@@ -493,6 +493,7 @@ class PageTranslator(
             ),
             context = SumiJobContext(
                 position = SumiPositionKeys.position(key.sourceId, key.mangaUrl, key.chapterUrl, key.chapterNumber, key.pageIndex),
+                depth = ContextDepth.resolve(prefs.contextDepth.get(), SumiInfoCache.decode(prefs.infoCache.get())),
                 client = "tachiyomisy",
                 sourceId = key.sourceId.toString(),
             ),

@@ -108,10 +108,6 @@ class TranslationPreferences(
     /** Last successful `/v1/info` response (JSON), so server choices survive app restarts. */
     val infoCache: Preference<String> = preferenceStore.getString("pref_translation_info_cache", "")
 
-    /** Selected model id per `/v1/info` model category; empty means "Server default". */
-    fun model(category: String): Preference<String> =
-        preferenceStore.getString("pref_translation_model_${category.lowercase()}", "")
-
     enum class CompressionFormat(val titleRes: StringResource) {
         WEBP(SYMR.strings.translation_compression_webp),
         JPEG(SYMR.strings.translation_compression_jpeg),

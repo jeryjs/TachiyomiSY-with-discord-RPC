@@ -96,7 +96,7 @@ import java.util.Locale
  *
  * Lives in `:translation` and only uses presentation-core components, so the app keeps a single
  * hook (the entry in the Connections screen). "Test connection" calls `GET /v1/info`; the last
- * successful response is cached in prefs and populates languages, models and context depth. Until
+ * successful response is cached in prefs and populates languages and context depth. Until
  * a server has answered, those rows show a "connect to load" placeholder instead of hard-coded
  * lists.
  */
@@ -207,13 +207,6 @@ object SettingsTranslationScreen : Screen {
                             subtitle = stringResource(SYMR.strings.translation_connect_to_load_languages),
                         )
                     }
-                    item {
-                        // Placeholder until /v1/info provides the installed models.
-                        PreferenceRow(
-                            title = stringResource(SYMR.strings.translation_models),
-                            subtitle = stringResource(SYMR.strings.translation_connect_to_load_models),
-                        )
-                    }
                 } else {
                     item {
                         ListPreferenceRow(
@@ -221,30 +214,6 @@ object SettingsTranslationScreen : Screen {
                             title = stringResource(SYMR.strings.translation_target_language),
                             entries = languageEntries(info),
                         )
-                    }
-                    val modelCategories = info.models.keys.toList()
-                    if (modelCategories.isEmpty()) {
-                        item {
-                            PreferenceRow(
-                                title = stringResource(SYMR.strings.translation_models),
-                                subtitle = stringResource(SYMR.strings.translation_server_default),
-                            )
-                        }
-                    } else {
-                        modelCategories.forEach { category ->
-                            item(key = "model_$category") {
-                                ListPreferenceRow(
-                                    preference = preferences.model(category),
-                                    title = modelCategoryTitle(category),
-                                    entries = modelEntries(
-                                        info = info,
-                                        category = category,
-                                        serverDefault = stringResource(SYMR.strings.translation_server_default),
-                                        defaultTag = stringResource(SYMR.strings.translation_default),
-                                    ),
-                                )
-                            }
-                        }
                     }
                 }
                 item { GroupSpacer() }
@@ -475,22 +444,6 @@ private fun languageEntries(info: SumiInfo): List<Pair<String, String>> =
     }
         .distinct()
         .map { it to it }
-
-private fun modelCategoryTitle(category: String): String =
-    category.replaceFirstChar { it.uppercase() }
-
-private fun modelEntries(
-    info: SumiInfo,
-    category: String,
-    serverDefault: String,
-    defaultTag: String,
-): List<Pair<String, String>> = buildList {
-    add("" to serverDefault)
-    info.modelsFor(category).forEach { model ->
-        val label = if (model.isDefault) "${model.id} ($defaultTag)" else model.id
-        add(model.id to label)
-    }
-}
 
 private fun contextDepthEntries(
     info: SumiInfo?,

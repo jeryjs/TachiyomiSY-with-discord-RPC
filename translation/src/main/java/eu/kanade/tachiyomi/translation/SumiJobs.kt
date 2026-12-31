@@ -22,6 +22,19 @@ data class SumiJobContext(
     val manga: String? = null,
 )
 
+/**
+ * `context.depth` for POST /v1/jobs from the client setting: null (omitted) = the server's default;
+ * a number is clamped to the cached `/v1/info` context.max_depth so the server never answers 400.
+ */
+object ContextDepth {
+    fun resolve(setting: String, info: SumiInfo?): Int? {
+        if (setting == TranslationPreferences.CONTEXT_DEPTH_SERVER) return null
+        val d = setting.toIntOrNull()?.coerceAtLeast(0) ?: return null
+        val max = info?.context?.maxDepth ?: return d
+        return d.coerceAtMost(max.coerceAtLeast(0))
+    }
+}
+
 @Serializable
 data class SumiImageRef(val sha256: String)
 

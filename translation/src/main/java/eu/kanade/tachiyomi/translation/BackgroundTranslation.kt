@@ -145,6 +145,16 @@ class BackgroundTranslation(
         storage.deleteManga(manga.id, chapters.mangaPath(manga))
     }
 
+    /** DownloadManager.cleanupChapters hook: drop translations of chapters the manga no longer has. */
+    suspend fun onCleanup(manga: Manga, allChapters: List<Chapter>): Int {
+        val ids = allChapters.mapTo(HashSet()) { it.id }
+        queue.remove(queue.queue.value.filter { it.task.mangaId == manga.id && it.chapterId !in ids }.map { it.chapterId })
+        return storage.prune(manga.id, chapters.mangaPath(manga), ids)
+    }
+
+    /** Advanced "clean up downloads": a manga download dir without a manga also loses its translations. */
+    fun onOrphanMangaDir(sourceDir: String, mangaDir: String): Boolean = storage.cache.deleteOrphanMangaDir(sourceDir, mangaDir)
+
     /** DownloadManager rename hooks: the translation tree follows the download tree. */
     fun onSourceRenamed(oldDir: String, newDir: String) =
         storage.cache.rename(emptyList(), oldDir + TranslationCache.SOURCE_SUFFIX, newDir + TranslationCache.SOURCE_SUFFIX)

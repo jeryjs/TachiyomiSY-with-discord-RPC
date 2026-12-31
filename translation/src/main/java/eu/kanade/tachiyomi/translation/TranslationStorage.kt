@@ -89,6 +89,17 @@ class TranslationStorage(
         forget(chapterManga.get().filter { it.endsWith(suffix) }.mapTo(HashSet()) { it.substringBefore(':') })
     }
 
+    /** Orphans of one manga (cleanupChapters): translations of chapters that no longer exist. */
+    fun prune(mangaId: Long, mangaPath: List<String>?, chapterIds: Set<Long>): Int {
+        val n = cache.prune(mangaId, mangaPath, chapterIds)
+        val suffix = ":$mangaId"
+        forget(
+            chapterManga.get().filter { it.endsWith(suffix) }.map { it.substringBefore(':') }
+                .filter { it.toLongOrNull() !in chapterIds }.toSet(),
+        )
+        return n
+    }
+
     private fun forget(ids: Set<String>) = synchronized(lock) {
         if (ids.isEmpty()) return
         translatedPref.set(translatedPref.get() - ids)

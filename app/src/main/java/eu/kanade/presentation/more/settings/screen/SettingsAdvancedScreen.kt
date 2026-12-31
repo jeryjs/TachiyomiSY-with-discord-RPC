@@ -544,6 +544,9 @@ object SettingsAdvancedScreen : SearchableSettings {
                                             .orEmpty().size
                                         )
                                     mangaFolder.delete()
+                                    // Sumi -->
+                                    mangaFolder.name?.let { downloadManager.deleteOrphanTranslations(source, it) }
+                                    // Sumi <--
                                 } else {
                                     val chapterList = context.appGraph.getChaptersByMangaId.await(manga.id)
                                     foldersCleared += downloadManager.cleanupChapters(

@@ -408,6 +408,9 @@ class DownloadManager(
 
         val filesWithNoChapter = provider.findUnmatchedChapterDirs(allChapters, manga, source)
         cleaned += filesWithNoChapter.size
+        // Sumi -->
+        cleaned += backgroundTranslation.onCleanup(manga, allChapters)
+        // Sumi <--
         cache.removeFolders(filesWithNoChapter.mapNotNull { it.name }, manga)
         filesWithNoChapter.forEach { it.delete() }
 
@@ -462,6 +465,12 @@ class DownloadManager(
      * @param oldSource the old source.
      * @param newSource the new source.
      */
+    // Sumi -->
+    /** Advanced cleanup deleted [mangaDir] of [source] (no manga matches it): its translations go too. */
+    fun deleteOrphanTranslations(source: Source, mangaDir: String) =
+        backgroundTranslation.onOrphanMangaDir(provider.getSourceDirName(source), mangaDir)
+    // Sumi <--
+
     suspend fun renameSource(oldSource: Source, newSource: Source) = withContext(Dispatchers.IO) {
         // Sumi -->
         backgroundTranslation.onSourceRenamed(provider.getSourceDirName(oldSource), provider.getSourceDirName(newSource))

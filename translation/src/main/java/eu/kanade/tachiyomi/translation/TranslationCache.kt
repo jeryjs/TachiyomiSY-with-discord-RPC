@@ -174,6 +174,45 @@ class TranslationCache(
         deleteIfEmpty(mangaDir)
     }
 
+    /**
+     * Orphan cleanup for one manga: downloaded translation dirs under [mangaPath] whose chapter id is not in
+     * [chapterIds] (or that have no index) and online entries of [mangaId] for unknown chapters. Returns dirs removed.
+     */
+    fun prune(mangaId: Long, mangaPath: List<String>?, chapterIds: Set<Long>): Int = synchronized(lock) {
+        var n = 0
+        onlineRoot()?.listFiles().orEmpty()
+            .mapNotNull { it.name?.toLongOrNull() }
+            .filter { it !in chapterIds && loadIndex(ChapterRef(it, mangaId)).mangaId == mangaId }
+            .forEach { id ->
+                deleteChapters(listOf(ChapterRef(id, mangaId)))
+                n++
+            }
+        val mangaDir = mangaPath?.let { resolve(it, false) } ?: return@synchronized n
+        mangaDir.listFiles().orEmpty().filter { it.isDirectory }.forEach { dir ->
+            val id = readIndex(dir)?.chapterId
+            if (id == null || id !in chapterIds) {
+                dir.delete()
+                if (id != null) {
+                    indexes.remove(false to id)
+                    dirs.remove(id)
+                }
+                n++
+            }
+        }
+        deleteIfEmpty(mangaDir)
+        n
+    }
+
+    /** Translation tree of a download dir that no longer belongs to any manga: `<sourceDir>.translation/<mangaDir>`. */
+    fun deleteOrphanMangaDir(sourceDir: String, mangaDir: String): Boolean = synchronized(lock) {
+        val dir = resolve(listOf(sourceDir + SOURCE_SUFFIX, mangaDir), false) ?: return@synchronized false
+        dir.delete()
+        dirs.clear()
+        absent.clear()
+        resolve(listOf(sourceDir + SOURCE_SUFFIX), false)?.let { if (it.listFiles()?.isEmpty() == true) it.delete() }
+        true
+    }
+
     /** Deletes an empty manga dir, then its source dir if that is empty too. */
     private fun deleteIfEmpty(mangaDir: UniFile) {
         if (mangaDir.listFiles()?.isEmpty() != true) return

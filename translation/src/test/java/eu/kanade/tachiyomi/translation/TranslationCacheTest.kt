@@ -57,6 +57,34 @@ class TranslationCacheTest {
     }
 
     @Test
+    fun `prune drops translations of chapters the manga no longer has, in both stores`() {
+        val c = cache()
+        c.put(ref(1), entry(0), byteArrayOf(1))
+        c.put(ref(2), entry(0), byteArrayOf(2))
+        c.put(ChapterRef(3, 9), entry(0), byteArrayOf(3))
+        c.put(ChapterRef(4, 9), entry(0), byteArrayOf(4))
+        File(downloads, "S (JA).translation/Manga/stray").mkdirs()
+
+        assertEquals(3, c.prune(9, mangaPath, setOf(1L, 4L)))
+
+        assertTrue(File(downloads, "S (JA).translation/Manga/Ch 1/0.webp").isFile)
+        assertFalse(File(downloads, "S (JA).translation/Manga/Ch 2").exists())
+        assertFalse(File(downloads, "S (JA).translation/Manga/stray").exists())
+        assertFalse(File(online, "3").exists())
+        assertTrue(File(online, "4").isDirectory)
+        assertNull(c.lookup(ref(2), 0, "opt"))
+    }
+
+    @Test
+    fun `orphan manga dir removes its translation tree and the empty source dir`() {
+        val c = cache()
+        c.put(ref(1), entry(0), byteArrayOf(1))
+        assertTrue(c.deleteOrphanMangaDir("S (JA)", "Manga"))
+        assertFalse(File(downloads, "S (JA).translation").exists())
+        assertFalse(c.deleteOrphanMangaDir("S (JA)", "Manga"))
+    }
+
+    @Test
     fun `a renamed chapter dir is found by id from a fresh instance`() {
         cache().put(ref(1), entry(0), byteArrayOf(1))
         File(downloads, "S (JA).translation/Manga/Ch 1").renameTo(File(downloads, "S (JA).translation/Manga/Other"))

@@ -283,6 +283,19 @@ object SettingsTranslationScreen : Screen {
                             entries = languageEntries(info),
                         )
                     }
+                    if (info.supportsInstructions) {
+                        item { InstructionsRow(preferences) }
+                    }
+                    if (showAdvanced && info.supportsPageImage) {
+                        item {
+                            SwitchPreferenceRow(
+                                preference = preferences.sendPageImage,
+                                title = stringResource(SYMR.strings.translation_send_page_image),
+                                subtitle = stringResource(SYMR.strings.translation_send_page_image_summary),
+                                advanced = true,
+                            )
+                        }
+                    }
                 }
                 item { GroupSpacer() }
 
@@ -1076,6 +1089,48 @@ private fun TextPreferenceField(
             VisualTransformation.None
         },
         trailingIcon = trailingIcon,
+    )
+}
+
+/** Custom instructions: a row with the current text, edited in a dialog with a character counter. */
+@Composable
+private fun InstructionsRow(preferences: TranslationPreferences) {
+    val value by preferences.instructions.collectAsState()
+    var editing by remember { mutableStateOf(false) }
+    PreferenceRow(
+        title = stringResource(SYMR.strings.translation_instructions),
+        subtitle = value.trim().ifEmpty { stringResource(SYMR.strings.translation_instructions_none) },
+        onClick = { editing = true },
+    )
+    if (!editing) return
+    var text by remember { mutableStateOf(value) }
+    AlertDialog(
+        onDismissRequest = { editing = false },
+        title = { Text(stringResource(SYMR.strings.translation_instructions)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small)) {
+                Text(stringResource(SYMR.strings.translation_instructions_summary))
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it.take(MAX_INSTRUCTIONS) },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 120.dp),
+                    supportingText = {
+                        Text(stringResource(SYMR.strings.translation_instructions_count, text.trim().length, MAX_INSTRUCTIONS))
+                    },
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    preferences.instructions.set(text.trim())
+                    editing = false
+                },
+            ) { Text(stringResource(MR.strings.action_ok)) }
+        },
+        dismissButton = {
+            TextButton(onClick = { editing = false }) { Text(stringResource(MR.strings.action_cancel)) }
+        },
     )
 }
 

@@ -48,6 +48,10 @@ data class SumiJobOptions(
     val quality: Int? = null,
     /** Sent only when on (null is omitted), so the job id matches a default request. */
     @SerialName("debug_boxes") val debugBoxes: Boolean? = null,
+    /** Custom instructions; sent only when the server advertises them (null is omitted). */
+    val instructions: String? = null,
+    /** Send the page image; sent only when the server advertises it (null is omitted). */
+    val vision: Boolean? = null,
 )
 
 @Serializable

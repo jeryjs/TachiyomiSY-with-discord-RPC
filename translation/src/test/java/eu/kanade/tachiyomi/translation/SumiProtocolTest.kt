@@ -110,6 +110,8 @@ class SumiProtocolTest {
         val old = SumiProtocol.json.decodeFromString<SumiInfo>("""{"protocol":1,"server":"s","device":"d"}""")
         assertNull(old.tier)
         assertTrue(old.translators.isEmpty())
+        assertTrue(old.translatorFeatures.isEmpty())
+        assertFalse(old.supportsInstructions || old.supportsPageImage)
     }
 
     @Test
@@ -170,5 +172,37 @@ class SumiProtocolTest {
         assertEquals(info, SumiInfoCache.decode(encoded))
         assertNull(SumiInfoCache.decode(""))
         assertNull(SumiInfoCache.decode("not json"))
+    }
+
+    @Test
+    fun `translator features and defaults parse`() {
+        val info = SumiInfoCache.decode(
+            """{"protocol":1,"server":"s","device":"d","defaults":{"target_lang":"en","format":"webp","quality":95,
+              "instructions":"Keep -san.","vision":false},
+              "translator_features":{"ja":{"instructions":true,"vision":false},"zh":{"instructions":true,"vision":true}}}""",
+        )!!
+        assertEquals("Keep -san.", info.defaults.instructions)
+        assertTrue(info.supportsInstructions)
+        assertTrue(info.supportsPageImage)
+        assertFalse(info.translatorFeatures.getValue("ja").vision)
+    }
+
+    @Test
+    fun `instructions and vision change the cache key`() {
+        val plain = TranslationCache.optionsKey("en", "webp", 95)
+        assertEquals("en|webp|95", plain)
+        val a = TranslationCache.optionsKey("en", "webp", 95, instructions = "Keep -san.")
+        val b = TranslationCache.optionsKey("en", "webp", 95, instructions = "Keep -chan.")
+        assertTrue(a != plain && a != b && a.startsWith("en|webp|95|i:"))
+        assertEquals("en|webp|95|vision", TranslationCache.optionsKey("en", "webp", 95, vision = true))
+    }
+
+    @Test
+    fun `unset instructions and vision are omitted from the job body`() {
+        val json = kotlinx.serialization.json.Json { explicitNulls = false }
+        val plain = json.encodeToString(SumiJobOptions.serializer(), SumiJobOptions(targetLang = "en"))
+        assertFalse("instructions" in plain || "vision" in plain)
+        val set = json.encodeToString(SumiJobOptions.serializer(), SumiJobOptions(instructions = "Keep -san.", vision = true))
+        assertTrue(set.contains(""""instructions":"Keep -san."""") && set.contains(""""vision":true"""))
     }
 }

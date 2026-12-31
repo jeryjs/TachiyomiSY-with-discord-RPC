@@ -459,7 +459,22 @@ class PageTranslator(
         formatName(),
         prefs.compressionQuality.get(),
         prefs.debugBoxes.get(),
+        sentInstructions().orEmpty(),
+        sentVision() == true,
     )
+
+    /** Instructions as sent: trimmed, only when the server honours them (else null = omitted). */
+    private fun sentInstructions(): String? {
+        val info = SumiInfoCache.decode(prefs.infoCache.get()) ?: return null
+        if (!info.supportsInstructions) return null
+        return prefs.instructions.get().trim().take(MAX_INSTRUCTIONS).ifEmpty { null }
+    }
+
+    /** Page image: sent only when on and advertised. */
+    private fun sentVision(): Boolean? {
+        val info = SumiInfoCache.decode(prefs.infoCache.get()) ?: return null
+        return (info.supportsPageImage && prefs.sendPageImage.get()).takeIf { it }
+    }
 
     private fun formatName() = when (prefs.compressionFormat.get()) {
         TranslationPreferences.CompressionFormat.JPEG -> "jpeg"
@@ -503,6 +518,8 @@ class PageTranslator(
                 format = fmt,
                 quality = q,
                 debugBoxes = prefs.debugBoxes.get().takeIf { it },
+                instructions = sentInstructions(),
+                vision = sentVision(),
             ),
             context = SumiJobContext(
                 position = SumiPositionKeys.position(key.sourceId, key.mangaUrl, key.chapterUrl, key.chapterNumber, key.pageIndex),

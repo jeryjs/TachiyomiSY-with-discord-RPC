@@ -104,6 +104,12 @@ class TranslationPreferences(
         DEFAULT_CONTEXT_DEPTH,
     )
 
+    /** Custom instructions for prompt-taking translators (style and wording; max 2000 characters). */
+    val instructions: Preference<String> = preferenceStore.getString("pref_translation_instructions", "")
+
+    /** Send the current page image to translators that accept images (not recommended). */
+    val sendPageImage: Preference<Boolean> = preferenceStore.getBoolean("pref_translation_send_page_image", false)
+
     /** Shows the technical rows of the settings screen (each carries an Advanced tag). */
     val showAdvanced: Preference<Boolean> = preferenceStore.getBoolean("pref_translation_show_advanced", false)
 

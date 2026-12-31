@@ -32,7 +32,25 @@ data class SumiInfo(
     val tier: String? = null,
     /** Translator per source language: "local", "none" or an endpoint profile (newer servers). */
     val translators: Map<String, String> = emptyMap(),
+    /** Per source language routed to a prompt-taking translator: the options it honours (newer servers). */
+    @SerialName("translator_features")
+    val translatorFeatures: Map<String, SumiTranslatorFeatures> = emptyMap(),
 )
+
+@Serializable
+data class SumiTranslatorFeatures(
+    val instructions: Boolean = false,
+    val vision: Boolean = false,
+)
+
+/** The server honours custom instructions for at least one source language. */
+val SumiInfo.supportsInstructions: Boolean get() = translatorFeatures.values.any { it.instructions }
+
+/** At least one source language is routed to a translator that accepts the page image. */
+val SumiInfo.supportsPageImage: Boolean get() = translatorFeatures.values.any { it.vision }
+
+/** Longest custom instructions the protocol accepts (characters, trimmed). */
+const val MAX_INSTRUCTIONS = 2000
 
 @Serializable
 data class SumiLanguages(
@@ -46,6 +64,8 @@ data class SumiDefaults(
     val targetLang: String = "en",
     val format: String = "webp",
     val quality: Int = 95,
+    val instructions: String = "",
+    val vision: Boolean = false,
 )
 
 @Serializable

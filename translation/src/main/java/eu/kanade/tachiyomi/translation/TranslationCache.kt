@@ -278,7 +278,16 @@ class TranslationCache(
         fun fileName(pageIndex: Int, ext: String) = "$pageIndex.$ext"
 
         /** Options that change the output; a mismatch is a cache miss. */
-        fun optionsKey(targetLang: String, format: String, quality: Int, debugBoxes: Boolean = false) =
-            "$targetLang|$format|$quality" + if (debugBoxes) "|boxes" else ""
+        fun optionsKey(
+            targetLang: String,
+            format: String,
+            quality: Int,
+            debugBoxes: Boolean = false,
+            instructions: String = "",
+            vision: Boolean = false,
+        ) = "$targetLang|$format|$quality" +
+            (if (debugBoxes) "|boxes" else "") +
+            (if (instructions.isNotEmpty()) "|i:" + SumiPositionKeys.sha256Hex(instructions.toByteArray()).take(16) else "") +
+            (if (vision) "|vision" else "")
     }
 }

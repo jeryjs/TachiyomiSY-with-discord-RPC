@@ -751,6 +751,12 @@ When this option is disabled, the gestures still work the same way, but those in
     <string name="translation_translate_page">Translate page</string>
     <string name="translation_all_sources">All sources</string>
     <string name="translation_context_depth">Context depth</string>
+    <string name="translation_instructions">Translation instructions</string>
+    <string name="translation_instructions_summary">Style and wording for the translator, e.g. keep -san and -chan. Not used by offline translators.</string>
+    <string name="translation_instructions_none">None</string>
+    <string name="translation_instructions_count">%1$d / %2$d characters</string>
+    <string name="translation_send_page_image">Send page image (not recommended)</string>
+    <string name="translation_send_page_image_summary">Gives the translator the page as a picture. Tests found no better translations, and it costs time and tokens.</string>
     <string name="translation_test_connection">Test connection</string>
     <string name="translation_testing_connection">Testing…</string>
     <string name="translation_connection_ok">Connected</string>

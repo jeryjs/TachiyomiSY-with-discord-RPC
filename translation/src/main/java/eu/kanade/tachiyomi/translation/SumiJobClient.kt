@@ -29,7 +29,6 @@ import okio.Buffer
 import okio.BufferedSink
 import java.io.IOException
 import java.net.Proxy
-import java.net.SocketTimeoutException
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -229,10 +228,8 @@ class SumiJobClient(
     private fun streamFailure(t: Throwable?, response: Response?): SumiException = when {
         response != null && !response.isSuccessful ->
             failure(response, runCatching { response.body.string() }.getOrDefault(""))
-        t is SocketTimeoutException -> SumiException(SumiFailure("timeout", "Stream timed out", retryable = true))
-        t == null || t is IOException -> SumiException(
-            SumiFailure("unreachable", t?.message?.takeIf { it.isNotBlank() } ?: "Stream interrupted", retryable = true),
-        )
+        t == null -> SumiException(SumiFailure("unreachable", "Connection to the server was lost", retryable = true))
+        t is IOException -> SumiException(SumiNetErrors.map(t))
         else -> SumiException(SumiFailure("invalid_response", t.message ?: "Server did not open an event stream"))
     }
 
@@ -262,12 +259,8 @@ class SumiJobClient(
                 throw e
             } catch (e: SumiException) {
                 throw e
-            } catch (e: SocketTimeoutException) {
-                throw SumiException(SumiFailure("timeout", "Connection timed out", retryable = true))
             } catch (e: IOException) {
-                throw SumiException(
-                    SumiFailure("unreachable", e.message?.takeIf { it.isNotBlank() } ?: "Could not reach the server", retryable = true),
-                )
+                throw SumiException(SumiNetErrors.map(e))
             }
         }
 
@@ -280,13 +273,15 @@ class SumiJobClient(
 
         /** Server pings every 15 s (PROTOCOL); three missed pings = dead stream. */
         private const val SSE_READ_S = 45L
-        private const val MAX_RECONNECTS = 6
-        private const val RECONNECT_BASE_MS = 500L
-        private const val RECONNECT_MAX_MS = 4_000L
-        private val RECONNECT_CODES = setOf("unreachable", "timeout")
+
+        /** ~25 s of retries at <= 1 s apart: a restarted server is picked up within about a second. */
+        private const val MAX_RECONNECTS = 25
+        private const val RECONNECT_BASE_MS = 250L
+        private const val RECONNECT_MAX_MS = 1_000L
+        private val RECONNECT_CODES = SumiNetErrors.TRANSIENT
 
         fun defaultJobHttpClient(): OkHttpClient = OkHttpClient.Builder()
-            .connectTimeout(5, TimeUnit.SECONDS)
+            .connectTimeout(SumiClient.CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
             .writeTimeout(60, TimeUnit.SECONDS)
             .build()

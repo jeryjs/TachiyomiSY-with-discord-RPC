@@ -13,7 +13,6 @@ import okhttp3.Request
 import okhttp3.Response
 import java.io.IOException
 import java.net.Proxy
-import java.net.SocketTimeoutException
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -90,18 +89,9 @@ class SumiClient(
                 }
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: SocketTimeoutException) {
-                SumiInfoResult.Failure(
-                    code = "timeout",
-                    message = "Connection timed out",
-                    retryable = true,
-                )
             } catch (e: IOException) {
-                SumiInfoResult.Failure(
-                    code = "unreachable",
-                    message = e.message?.takeIf { it.isNotBlank() } ?: "Could not reach the server",
-                    retryable = true,
-                )
+                val f = SumiNetErrors.map(e)
+                SumiInfoResult.Failure(code = f.code, message = f.message, retryable = true)
             }
         }
     }
@@ -122,7 +112,7 @@ class SumiClient(
         }
         val code = if (status == 401) "unauthorized" else "http_$status"
         val message = if (status == 401) {
-            "Unauthorized: check the token"
+            "Token rejected"
         } else {
             "Server returned HTTP $status"
         }
@@ -135,7 +125,7 @@ class SumiClient(
     }
 
     companion object {
-        const val CONNECT_TIMEOUT_SECONDS = 5L
+        const val CONNECT_TIMEOUT_SECONDS = 3L
         const val READ_TIMEOUT_SECONDS = 10L
         const val WRITE_TIMEOUT_SECONDS = 10L
         const val CALL_TIMEOUT_SECONDS = 15L
@@ -147,6 +137,35 @@ class SumiClient(
             .callTimeout(CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
             .build()
     }
+}
+
+/**
+ * Plain-language failures for network errors, instead of raw IOException text:
+ * refused (server not running / wrong port), timeout (firewall or wrong address), unknown host, no route.
+ */
+object SumiNetErrors {
+    fun map(e: IOException): SumiFailure = when (e) {
+        is java.net.ConnectException -> if (e.message.orEmpty().contains("ECONNREFUSED") || e.message.orEmpty().contains("refused", true)) {
+            SumiFailure("refused", "Connection refused: the server is not running, or the port is wrong", retryable = true)
+        } else {
+            SumiFailure("unreachable", "Cannot reach the server: check the address and that phone and PC are on the same network", retryable = true)
+        }
+        is java.net.SocketTimeoutException -> SumiFailure(
+            "timeout",
+            "No answer from the server: a firewall may be blocking the port, or the address is wrong",
+            retryable = true,
+        )
+        is java.net.UnknownHostException -> SumiFailure("unknown_host", "Unknown host: check the server address", retryable = true)
+        is java.net.NoRouteToHostException -> SumiFailure(
+            "unreachable",
+            "No route to the server: check the address and that phone and PC are on the same network",
+            retryable = true,
+        )
+        else -> SumiFailure("unreachable", "Connection to the server was lost", retryable = true)
+    }
+
+    /** Codes worth retrying with backoff while a server restarts. */
+    val TRANSIENT = setOf("unreachable", "timeout", "refused")
 }
 
 internal fun isLocalOrPrivateHost(host: String): Boolean {

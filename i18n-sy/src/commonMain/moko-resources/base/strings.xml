@@ -734,6 +734,8 @@ When this option is disabled, the gestures still work the same way, but those in
     <string name="translation_testing_connection">Testing…</string>
     <string name="translation_connection_ok">Connected</string>
     <string name="translation_connection_failed">Connection failed</string>
+    <string name="translation_token_rejected">Token rejected</string>
+    <string name="translation_token_rejected_hint">The server did not accept this token. Copy it again from the server: a server started from the Sumi TUI keeps its token in &lt;project&gt;/data/server/token; sumi serve prints the file path at start.</string>
     <string name="translation_server_default">Server default</string>
     <string name="translation_default">default</string>
     <string name="translation_enabled">Translation enabled</string>

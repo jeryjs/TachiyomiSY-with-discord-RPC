@@ -568,10 +568,10 @@ class PageTranslator(
         /** An attached waiter gives up on an owner without progress after this long. */
         internal var OWNER_STALL_MS = 30_000L
         private const val MAX_ATTACH = 2
-        private val POLL_RETRY = setOf("unreachable", "timeout")
-        private const val POLL_MAX_RETRIES = 6
-        private const val POLL_BASE_MS = 500L
-        private const val POLL_MAX_MS = 4_000L
+        private val POLL_RETRY = SumiNetErrors.TRANSIENT
+        private const val POLL_MAX_RETRIES = 25
+        private const val POLL_BASE_MS = 250L
+        private const val POLL_MAX_MS = 1_000L
         private const val RECENT = 6
         private const val DEFAULT_INLINE_BYTES = 256L * 1024
     }

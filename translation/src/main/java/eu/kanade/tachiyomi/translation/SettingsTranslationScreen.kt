@@ -420,14 +420,25 @@ private fun ConnectionTestSection(
                     modifier = Modifier.secondaryItemAlpha(),
                 )
             }
-            is ConnectionTestState.Failure -> {
+            is ConnectionTestState.Failure -> if (state.code == "unauthorized") {
+                Text(
+                    text = stringResource(SYMR.strings.translation_token_rejected),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.error,
+                )
+                Text(
+                    text = stringResource(SYMR.strings.translation_token_rejected_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.secondaryItemAlpha(),
+                )
+            } else {
                 Text(
                     text = stringResource(SYMR.strings.translation_connection_failed),
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.error,
                 )
                 Text(
-                    text = "${state.code}: ${state.message}",
+                    text = state.message,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
                     modifier = Modifier.secondaryItemAlpha(),

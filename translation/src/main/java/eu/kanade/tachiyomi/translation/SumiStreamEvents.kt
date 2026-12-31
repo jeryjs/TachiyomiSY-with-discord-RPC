@@ -39,6 +39,7 @@ sealed interface SumiStreamEvent {
     data class Stage(val stage: String?, val queuePosition: Int?) : SumiStreamEvent
     data class Blocks(val blocks: List<SumiBlock>) : SumiStreamEvent
     data class Patch(val patch: SumiPatch) : SumiStreamEvent
+
     /** [partial]: some text was left untranslated (translator failure) - show it, never cache it. */
     data class Done(val result: String, val partial: Boolean = false) : SumiStreamEvent
     data class Failed(val error: SumiError) : SumiStreamEvent

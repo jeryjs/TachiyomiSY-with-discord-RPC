@@ -217,7 +217,7 @@ class SumiClientTest {
         assertEquals(
             SumiInfoResult.Failure(
                 code = "unauthorized",
-                message = "Unauthorized: check the token",
+                message = "Token rejected",
                 retryable = false,
                 httpStatus = 401,
             ),
@@ -241,19 +241,28 @@ class SumiClientTest {
     }
 
     @Test
-    fun `connection failure maps to unreachable`() = runBlocking {
-        val server = FakeServer { throw ConnectException("Connection refused") }
+    fun `refused connection maps to refused`() = runBlocking {
+        val server = FakeServer { throw ConnectException("failed to connect: ECONNREFUSED (Connection refused)") }
 
         val result = server.sumiClient().info("http://example.test:8080", "token")
 
         assertEquals(
             SumiInfoResult.Failure(
-                code = "unreachable",
-                message = "Connection refused",
+                code = "refused",
+                message = "Connection refused: the server is not running, or the port is wrong",
                 retryable = true,
             ),
             result,
         )
+    }
+
+    @Test
+    fun `unknown host is named`() = runBlocking {
+        val server = FakeServer { throw java.net.UnknownHostException("nope") }
+
+        val result = server.sumiClient().info("http://example.test:8080", "token")
+
+        assertEquals("unknown_host", (result as SumiInfoResult.Failure).code)
     }
 
     @Test
@@ -265,7 +274,7 @@ class SumiClientTest {
         assertEquals(
             SumiInfoResult.Failure(
                 code = "timeout",
-                message = "Connection timed out",
+                message = "No answer from the server: a firewall may be blocking the port, or the address is wrong",
                 retryable = true,
             ),
             result,
@@ -281,7 +290,7 @@ class SumiClientTest {
         assertEquals(
             SumiInfoResult.Failure(
                 code = "unreachable",
-                message = "Could not reach the server",
+                message = "Connection to the server was lost",
                 retryable = true,
             ),
             result,
@@ -335,7 +344,7 @@ class SumiClientTest {
     fun `default client configures timeouts`() {
         val client = SumiClient.defaultHttpClient()
 
-        assertEquals(5_000, client.connectTimeoutMillis)
+        assertEquals(3_000, client.connectTimeoutMillis)
         assertEquals(10_000, client.readTimeoutMillis)
         assertEquals(10_000, client.writeTimeoutMillis)
         assertEquals(15_000, client.callTimeoutMillis)

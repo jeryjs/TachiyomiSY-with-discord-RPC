@@ -28,6 +28,10 @@ data class SumiInfo(
     val maxUploadBytes: Long = 0,
     @SerialName("max_inline_bytes")
     val maxInlineBytes: Long = 0,
+    /** Resolved model tier (newer servers; null = not reported). */
+    val tier: String? = null,
+    /** Translator per source language: "local", "none" or an endpoint profile (newer servers). */
+    val translators: Map<String, String> = emptyMap(),
 )
 
 @Serializable
@@ -71,6 +75,13 @@ fun SumiInfo.modelsFor(category: String): List<SumiModel> =
             id = raw.removeSuffix("*"),
             isDefault = raw.endsWith("*"),
         )
+    }
+
+/** The model each stage uses (the `*` entry, else the first). */
+fun SumiInfo.activeModels(): List<Pair<String, String>> =
+    models.mapNotNull { (stage, list) ->
+        val m = list.firstOrNull { it.endsWith("*") } ?: list.firstOrNull() ?: return@mapNotNull null
+        stage to m.removeSuffix("*")
     }
 
 /** Shared JSON configuration: tolerate fields added by newer servers. */

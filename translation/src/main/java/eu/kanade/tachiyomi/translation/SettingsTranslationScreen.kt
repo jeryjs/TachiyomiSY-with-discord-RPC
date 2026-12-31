@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.translation
 
 import android.text.format.Formatter
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -194,6 +196,7 @@ object SettingsTranslationScreen : Screen {
                         },
                     )
                 }
+                item { ServerCard(cachedInfo) }
                 item { GroupSpacer() }
 
                 // Translation
@@ -445,6 +448,61 @@ private fun ConnectionTestSection(
                 )
             }
         }
+    }
+}
+
+/** Read-only summary of the connected server from the cached `/v1/info`; nothing here is a setting. */
+@Composable
+private fun ServerCard(info: SumiInfo?) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = HorizontalPadding, vertical = 8.dp)
+            .clip(MaterialTheme.shapes.medium)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .padding(HorizontalPadding),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(text = stringResource(SYMR.strings.translation_server_card), style = MaterialTheme.typography.titleMedium)
+        if (info == null) {
+            Text(
+                text = stringResource(SYMR.strings.translation_server_card_empty),
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.secondaryItemAlpha(),
+            )
+            return@Column
+        }
+        CardLine(stringResource(SYMR.strings.translation_server_version), info.server)
+        CardLine(stringResource(SYMR.strings.translation_server_api), "v" + info.protocol)
+        CardLine(stringResource(SYMR.strings.translation_server_device), info.device)
+        info.tier?.let { CardLine(stringResource(SYMR.strings.translation_server_tier), it) }
+        val models = info.activeModels()
+        if (models.isNotEmpty()) {
+            CardLine(stringResource(SYMR.strings.translation_server_models), models.joinToString("\n") { (s, m) -> "$s: $m" })
+        }
+        if (info.translators.isNotEmpty()) {
+            CardLine(
+                stringResource(SYMR.strings.translation_server_translators),
+                info.translators.entries.joinToString("\n") { (l, t) -> "$l: $t" },
+            )
+        }
+        Text(
+            text = stringResource(SYMR.strings.translation_server_card_note),
+            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.padding(top = 4.dp).secondaryItemAlpha(),
+        )
+    }
+}
+
+@Composable
+private fun CardLine(label: String, value: String) {
+    Row(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.width(96.dp).secondaryItemAlpha(),
+        )
+        Text(text = value, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
     }
 }
 

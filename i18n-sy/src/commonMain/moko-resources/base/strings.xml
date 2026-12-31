@@ -700,6 +700,15 @@ When this option is disabled, the gestures still work the same way, but those in
     <string name="translation_token_summary">Token printed by the server at start (sumi-…). Stored as a private preference.</string>
     <string name="translation_section">Translation</string>
     <string name="translation_target_language">Target language</string>
+    <string name="translation_server_card">Server</string>
+    <string name="translation_server_card_empty">Test the connection to show the server</string>
+    <string name="translation_server_version">Version</string>
+    <string name="translation_server_api">API</string>
+    <string name="translation_server_device">Device</string>
+    <string name="translation_server_tier">Tier</string>
+    <string name="translation_server_models">Models</string>
+    <string name="translation_server_translators">Translators</string>
+    <string name="translation_server_card_note">Models and translators are chosen on the server.</string>
     <string name="translation_connect_to_load_languages">Connect to load languages from the server</string>
     <string name="translation_connect_to_load_depths">Connect to load depths from the server</string>
     <string name="translation_compression">Compression</string>

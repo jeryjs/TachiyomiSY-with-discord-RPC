@@ -99,6 +99,20 @@ class SumiProtocolTest {
     }
 
     @Test
+    fun `server card fields parse and active models are picked`() {
+        val info = SumiProtocol.json.decodeFromString<SumiInfo>(
+            """{"protocol":1,"server":"sumi 0.9","device":"cuda","tier":"gpu-8g",
+              "models":{"ocr":["a","b*"],"translate":["llama*"]},"translators":{"ja":"local","zh":"g (gemini)"}}""",
+        )
+        assertEquals("gpu-8g", info.tier)
+        assertEquals(listOf("ocr" to "b", "translate" to "llama"), info.activeModels())
+        assertEquals("g (gemini)", info.translators["zh"])
+        val old = SumiProtocol.json.decodeFromString<SumiInfo>("""{"protocol":1,"server":"s","device":"d"}""")
+        assertNull(old.tier)
+        assertTrue(old.translators.isEmpty())
+    }
+
+    @Test
     fun `error object sample parses`() {
         val error = SumiProtocol.json.decodeFromString<SumiError>(
             """{"code": "fetch_forbidden", "message": "…", "stage": "fetch", "retryable": false, "request_id": "…"}""",

@@ -43,6 +43,7 @@ import eu.kanade.tachiyomi.data.connections.ConnectionsManager
 import eu.kanade.tachiyomi.data.connections.ConnectionsService
 import eu.kanade.tachiyomi.translation.SettingsTranslationScreen
 import eu.kanade.tachiyomi.translation.TranslationPreferences
+import eu.kanade.presentation.more.settings.widget.TranslationConnectionPreferenceWidget
 import eu.kanade.tachiyomi.util.system.openDiscordLoginActivity
 import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.collections.immutable.persistentListOf
@@ -54,8 +55,6 @@ import mihon.icons.materialsymbols.rounded.Check
 import mihon.icons.materialsymbols.rounded.Close
 import mihon.icons.materialsymbols.roundedfilled.Visibility
 import mihon.icons.materialsymbols.roundedfilled.VisibilityOff
-import mihon.icons.sy.materialsymbols.SYMaterialSymbols
-import mihon.icons.sy.materialsymbols.rounded.Translate
 import tachiyomi.core.common.preference.PreferenceStore
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.sy.SYMR
@@ -108,27 +107,16 @@ object SettingsConnectionsScreen : SearchableSettings {
                     // Sumi --> connections_discord_info moved to SettingsDiscordScreen
                     // Sumi <--
                     // Sumi -->
-                    Preference.PreferenceItem.TextPreference(
+                    Preference.PreferenceItem.CustomPreference(
                         title = stringResource(SYMR.strings.translation_title),
-                        subtitle = stringResource(SYMR.strings.translation_summary),
-                        // Placeholder icon until Sumi has an official icon.
-                        icon = SYMaterialSymbols.Rounded.Translate,
-                        widget = if (translationEnabled) {
-                            {
-                                Icon(
-                                    imageVector = MaterialSymbols.Rounded.Check,
-                                    modifier = Modifier
-                                        .padding(4.dp)
-                                        .size(32.dp),
-                                    tint = Color(0xFF4CAF50),
-                                    contentDescription = stringResource(SYMR.strings.translation_enabled),
-                                )
-                            }
-                        } else {
-                            null
-                        },
-                        onClick = { navigator.push(SettingsTranslationScreen) },
-                    ),
+                    ) {
+                        TranslationConnectionPreferenceWidget(
+                            title = stringResource(SYMR.strings.translation_title),
+                            subtitle = stringResource(SYMR.strings.translation_summary),
+                            checked = translationEnabled,
+                            onClick = { navigator.push(SettingsTranslationScreen) },
+                        )
+                    },
                     // Sumi <--
                     Preference.PreferenceItem.InfoPreference(stringResource(MR.strings.connections_info)),
                 ),

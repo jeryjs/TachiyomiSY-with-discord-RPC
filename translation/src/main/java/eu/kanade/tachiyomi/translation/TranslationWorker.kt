@@ -54,7 +54,9 @@ class TranslationWorker(context: Context, params: WorkerParameters) : CoroutineW
         val n = NotificationCompat.Builder(applicationContext, CHANNEL)
             .setContentTitle(applicationContext.stringResource(SYMR.strings.translation_notification_translating))
             .setContentText(text)
-            .setSmallIcon(android.R.drawable.stat_sys_download)
+            // Sumi --> Sumi monochrome mark (filled bubble, knocked-out 墨, ink-drop tail)
+            .setSmallIcon(R.drawable.ic_sumi_notification)
+            // Sumi <--
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .build()

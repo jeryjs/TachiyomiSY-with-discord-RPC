@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.translation
 
 import android.text.format.Formatter
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
@@ -19,6 +21,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -52,6 +55,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -63,6 +67,8 @@ import androidx.compose.ui.unit.sp
 import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
+import com.journeyapps.barcodescanner.ScanContract
+import com.journeyapps.barcodescanner.ScanOptions
 import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -75,6 +81,8 @@ import mihon.icons.materialsymbols.rounded.KeyboardArrowDown
 import mihon.icons.materialsymbols.rounded.Search
 import mihon.icons.materialsymbols.roundedfilled.Visibility
 import mihon.icons.materialsymbols.roundedfilled.VisibilityOff
+import mihon.icons.sy.materialsymbols.SYMaterialSymbols
+import mihon.icons.sy.materialsymbols.rounded.QrCodeScanner
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.preference.PreferenceStore
@@ -112,6 +120,64 @@ object SettingsTranslationScreen : Screen {
         val client = remember { SumiClient() }
         var cachedInfo by remember { mutableStateOf(SumiInfoCache.decode(preferences.infoCache.get())) }
         var testState by remember { mutableStateOf<ConnectionTestState>(ConnectionTestState.Idle) }
+        val showAdvanced by preferences.showAdvanced.collectAsState()
+        val context = LocalContext.current
+        // bumped when a scan or a test changes the fields, so the text fields reload them
+        var pairRevision by remember { mutableIntStateOf(0) }
+
+        // Tries the endpoints in order and keeps the first that answers (a pairing code lists every
+        // LAN address of the PC); a typed endpoint is a list of one.
+        fun test(endpoints: List<String>) {
+            testState = ConnectionTestState.Testing
+            scope.launch {
+                var last: SumiInfoResult.Failure? = null
+                for (endpoint in endpoints) {
+                    when (val result = client.info(endpoint = endpoint, token = preferences.token.get())) {
+                        is SumiInfoResult.Success -> {
+                            if (endpoint != preferences.endpoint.get()) {
+                                preferences.endpoint.set(endpoint)
+                                pairRevision++
+                            }
+                            preferences.infoCache.set(SumiInfoCache.encode(result.info))
+                            cachedInfo = result.info
+                            testState = ConnectionTestState.Success(result.info, result.latencyMs)
+                            return@launch
+                        }
+                        is SumiInfoResult.Failure -> {
+                            last = result
+                            // a wrong token fails the same way on every address
+                            if (result.code == "unauthorized") break
+                        }
+                    }
+                }
+                last?.let { testState = ConnectionTestState.Failure(it.code, it.message) }
+            }
+        }
+
+        val scanLauncher = rememberLauncherForActivityResult(ScanContract()) { result ->
+            val text = result.contents ?: return@rememberLauncherForActivityResult
+            when (val parsed = SumiPairing.parse(text)) {
+                is SumiPairing.Parsed.Ok -> {
+                    preferences.endpoint.set(parsed.pairing.urls.first())
+                    preferences.token.set(parsed.pairing.token)
+                    pairRevision++
+                    test(parsed.pairing.urls)
+                }
+                SumiPairing.Parsed.NewerVersion -> context.toast(SYMR.strings.translation_scan_newer)
+                SumiPairing.Parsed.Invalid -> context.toast(SYMR.strings.translation_scan_invalid)
+            }
+        }
+        val scanPrompt = stringResource(SYMR.strings.translation_scan_prompt)
+        val scan: () -> Unit = {
+            scanLauncher.launch(
+                ScanOptions().apply {
+                    setDesiredBarcodeFormats(ScanOptions.QR_CODE)
+                    setOrientationLocked(false)
+                    setBeepEnabled(false)
+                    setPrompt(scanPrompt)
+                },
+            )
+        }
         // SourceManager is exposed to Injekt by a // Sumi --> hook in MetroInjektRegistrar.
         val sourceGroups by produceState(emptyList<AutoTranslateSourceGroup>()) {
             value = autoTranslateSourceGroups(Injekt.get<SourceManager>().getVisibleSources())
@@ -154,12 +220,22 @@ object SettingsTranslationScreen : Screen {
                         subtitle = stringResource(SYMR.strings.translation_enable_translation_summary),
                     )
                 }
+                item { QuickGuide() }
                 item {
                     TextPreferenceField(
                         preference = preferences.endpoint,
                         title = stringResource(SYMR.strings.translation_endpoint),
                         supportingText = stringResource(SYMR.strings.translation_endpoint_summary),
                         keyboardType = KeyboardType.Uri,
+                        revision = pairRevision,
+                        action = {
+                            IconButton(onClick = scan) {
+                                Icon(
+                                    imageVector = SYMaterialSymbols.Rounded.QrCodeScanner,
+                                    contentDescription = stringResource(SYMR.strings.translation_scan_qr),
+                                )
+                            }
+                        },
                     )
                 }
                 item {
@@ -169,34 +245,23 @@ object SettingsTranslationScreen : Screen {
                         supportingText = stringResource(SYMR.strings.translation_token_summary),
                         keyboardType = KeyboardType.Password,
                         isPassword = true,
+                        revision = pairRevision,
                     )
                 }
                 item {
                     ConnectionTestSection(
                         state = testState,
-                        onTest = {
-                            testState = ConnectionTestState.Testing
-                            scope.launch {
-                                when (
-                                    val result = client.info(
-                                        endpoint = preferences.endpoint.get(),
-                                        token = preferences.token.get(),
-                                    )
-                                ) {
-                                    is SumiInfoResult.Success -> {
-                                        preferences.infoCache.set(SumiInfoCache.encode(result.info))
-                                        cachedInfo = result.info
-                                        testState = ConnectionTestState.Success(result.info, result.latencyMs)
-                                    }
-                                    is SumiInfoResult.Failure -> {
-                                        testState = ConnectionTestState.Failure(result.code, result.message)
-                                    }
-                                }
-                            }
-                        },
+                        onTest = { test(listOf(preferences.endpoint.get())) },
                     )
                 }
-                item { ServerCard(cachedInfo) }
+                item {
+                    SwitchPreferenceRow(
+                        preference = preferences.showAdvanced,
+                        title = stringResource(SYMR.strings.translation_advanced),
+                        subtitle = stringResource(SYMR.strings.translation_advanced_summary),
+                    )
+                }
+                if (showAdvanced) item { ServerCard(cachedInfo) }
                 item { GroupSpacer() }
 
                 // Translation
@@ -222,60 +287,71 @@ object SettingsTranslationScreen : Screen {
                 item { GroupSpacer() }
 
                 // Compression: one format + quality shared by upload and download
-                item { GroupHeader(stringResource(SYMR.strings.translation_compression)) }
-                item {
-                    ListPreferenceRow(
-                        preference = preferences.compressionFormat,
-                        title = stringResource(SYMR.strings.translation_compression_format),
-                        entries = formatEntries,
-                    )
+                if (showAdvanced) {
+                    item { GroupHeader(stringResource(SYMR.strings.translation_compression)) }
+                    item {
+                        ListPreferenceRow(
+                            preference = preferences.compressionFormat,
+                            title = stringResource(SYMR.strings.translation_compression_format),
+                            entries = formatEntries,
+                            advanced = true,
+                        )
+                    }
+                    item {
+                        SliderPreferenceRow(
+                            preference = preferences.compressionQuality,
+                            title = stringResource(SYMR.strings.translation_compression_quality),
+                            valueRange = 60..100,
+                            advanced = true,
+                        )
+                    }
+                    item { InfoNote(stringResource(SYMR.strings.translation_compression_summary)) }
+                    item { GroupSpacer() }
                 }
-                item {
-                    SliderPreferenceRow(
-                        preference = preferences.compressionQuality,
-                        title = stringResource(SYMR.strings.translation_compression_quality),
-                        valueRange = 60..100,
-                    )
-                }
-                item { InfoNote(stringResource(SYMR.strings.translation_compression_summary)) }
-                item { GroupSpacer() }
 
                 // Reader
                 item { GroupHeader(stringResource(SYMR.strings.translation_reader)) }
-                item {
-                    SwitchPreferenceRow(
-                        preference = preferences.stream,
-                        title = stringResource(SYMR.strings.translation_stream),
-                        subtitle = stringResource(SYMR.strings.translation_stream_summary),
-                    )
-                }
-                item {
-                    SliderPreferenceRow(
-                        preference = preferences.prefetchPages,
-                        title = stringResource(SYMR.strings.translation_prefetch_pages),
-                        valueRange = 0..10,
-                    )
-                }
-                item {
-                    SwitchPreferenceRow(
-                        preference = preferences.prefetchNextChapter,
-                        title = stringResource(SYMR.strings.translation_prefetch_next_chapter),
-                        subtitle = stringResource(SYMR.strings.translation_prefetch_next_chapter_summary),
-                    )
-                }
-                item {
-                    SwitchPreferenceRow(
-                        preference = preferences.debugBoxes,
-                        title = stringResource(SYMR.strings.translation_debug_boxes),
-                        subtitle = stringResource(SYMR.strings.translation_debug_boxes_summary),
-                    )
-                }
-                item {
-                    ListPreferenceRow(
-                        preference = preferences.markPosition,
-                        title = stringResource(SYMR.strings.translation_mark_position),
-                        entries = TranslationPreferences.MarkPosition.entries.map { it to stringResource(it.titleRes) },
-                    )
+                if (showAdvanced) {
+                    item {
+                        SwitchPreferenceRow(
+                            preference = preferences.stream,
+                            title = stringResource(SYMR.strings.translation_stream),
+                            subtitle = stringResource(SYMR.strings.translation_stream_summary),
+                            advanced = true,
+                        )
+                    }
+                    item {
+                        SliderPreferenceRow(
+                            preference = preferences.prefetchPages,
+                            title = stringResource(SYMR.strings.translation_prefetch_pages),
+                            valueRange = 0..10,
+                            advanced = true,
+                        )
+                    }
+                    item {
+                        SwitchPreferenceRow(
+                            preference = preferences.prefetchNextChapter,
+                            title = stringResource(SYMR.strings.translation_prefetch_next_chapter),
+                            subtitle = stringResource(SYMR.strings.translation_prefetch_next_chapter_summary),
+                            advanced = true,
+                        )
+                    }
+                    item {
+                        SwitchPreferenceRow(
+                            preference = preferences.debugBoxes,
+                            title = stringResource(SYMR.strings.translation_debug_boxes),
+                            subtitle = stringResource(SYMR.strings.translation_debug_boxes_summary),
+                            advanced = true,
+                        )
+                    }
+                    item {
+                        ListPreferenceRow(
+                            preference = preferences.markPosition,
+                            title = stringResource(SYMR.strings.translation_mark_position),
+                            entries = TranslationPreferences.MarkPosition.entries.map { it to stringResource(it.titleRes) },
+                            advanced = true,
+                        )
+                    }
                 }
                 item {
                     SwitchPreferenceRow(
@@ -308,32 +384,34 @@ object SettingsTranslationScreen : Screen {
                     )
                 }
                 item { InfoNote(stringResource(SYMR.strings.translation_after_translating_summary)) }
-                item {
-                    ListPreferenceRow(
-                        preference = preferences.contextDepth,
-                        title = stringResource(SYMR.strings.translation_context_depth),
-                        entries = contextDepthEntries(
-                            info = cachedInfo,
-                            serverDefault = stringResource(SYMR.strings.translation_server_default),
-                            defaultTag = stringResource(SYMR.strings.translation_default),
-                        ),
-                        dialogNote = if (cachedInfo == null) {
-                            stringResource(SYMR.strings.translation_connect_to_load_depths)
-                        } else {
-                            null
-                        },
-                    )
+                if (showAdvanced) {
+                    item {
+                        ListPreferenceRow(
+                            preference = preferences.contextDepth,
+                            title = stringResource(SYMR.strings.translation_context_depth),
+                            entries = contextDepthEntries(
+                                info = cachedInfo,
+                                defaultTag = stringResource(SYMR.strings.translation_default),
+                            ),
+                            dialogNote = stringResource(SYMR.strings.translation_context_depth_summary),
+                            advanced = true,
+                        )
+                    }
+                    item { InfoNote(stringResource(SYMR.strings.translation_context_depth_summary)) }
                 }
                 item { GroupSpacer() }
 
                 // Storage
                 item { GroupHeader(stringResource(SYMR.strings.translation_storage)) }
-                item {
-                    SliderPreferenceRow(
-                        preference = preferences.cacheSizeMb,
-                        title = stringResource(SYMR.strings.translation_cache_size),
-                        valueRange = 50..2000 step 50,
-                    )
+                if (showAdvanced) {
+                    item {
+                        SliderPreferenceRow(
+                            preference = preferences.cacheSizeMb,
+                            title = stringResource(SYMR.strings.translation_cache_size),
+                            valueRange = 50..2000 step 50,
+                            advanced = true,
+                        )
+                    }
                 }
                 item { ClearCacheRow() }
                 item { InfoNote(stringResource(SYMR.strings.translation_cache_summary)) }
@@ -514,24 +592,60 @@ private fun languageEntries(info: SumiInfo): List<Pair<String, String>> =
         .distinct()
         .map { it to it }
 
+/** Depths 0..max_depth (0..[FALLBACK_MAX_DEPTH] before a server answered); the app default is tagged. */
 private fun contextDepthEntries(
     info: SumiInfo?,
-    serverDefault: String,
     defaultTag: String,
-): List<Pair<String, String>> = buildList {
-    val serverLabel = if (info == null) {
-        serverDefault
-    } else {
-        "$serverDefault (${info.context.defaultDepth})"
+): List<Pair<String, String>> {
+    val maxDepth = info?.context?.maxDepth?.coerceAtLeast(0) ?: FALLBACK_MAX_DEPTH
+    return (0..maxDepth).map { depth ->
+        val label = if (depth == ContextDepth.DEFAULT) "$depth ($defaultTag)" else depth.toString()
+        depth.toString() to label
     }
-    add(TranslationPreferences.CONTEXT_DEPTH_SERVER to serverLabel)
-    if (info != null) {
-        val maxDepth = info.context.maxDepth.coerceAtLeast(0)
-        for (depth in 0..maxDepth) {
-            val label = if (depth == info.context.defaultDepth) "$depth ($defaultTag)" else depth.toString()
-            add(depth.toString() to label)
+}
+
+/** Depths offered before `/v1/info` answered (the job clamps to the server's max_depth anyway). */
+private const val FALLBACK_MAX_DEPTH = 8
+
+/** What this is, what to install on the PC, how to pair, and a link to the full guide (D45). */
+@Composable
+private fun QuickGuide() {
+    val uriHandler = LocalUriHandler.current
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = HorizontalPadding, vertical = 8.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(MaterialTheme.colorScheme.surfaceColorAtElevation(2.dp))
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(text = stringResource(SYMR.strings.translation_guide_title), style = MaterialTheme.typography.titleMedium)
+        Text(text = stringResource(SYMR.strings.translation_guide_intro), style = MaterialTheme.typography.bodyMedium)
+        listOf(
+            SYMR.strings.translation_guide_step_install,
+            SYMR.strings.translation_guide_step_network,
+            SYMR.strings.translation_guide_step_pair,
+        ).forEach { Text(text = stringResource(it), style = MaterialTheme.typography.bodyMedium) }
+        TextButton(onClick = { uriHandler.openUri(SUMI_GUIDE_URL) }) {
+            Text(text = stringResource(SYMR.strings.translation_guide_link))
         }
     }
+}
+
+/** The tag on rows shown only with Advanced settings on; any new expert row passes `advanced = true`. */
+@Composable
+private fun AdvancedTag() {
+    Text(
+        text = stringResource(SYMR.strings.translation_advanced_tag),
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSecondaryContainer,
+        modifier = Modifier
+            .padding(top = 2.dp)
+            .clip(RoundedCornerShape(4.dp))
+            .background(MaterialTheme.colorScheme.secondaryContainer)
+            .padding(horizontal = 6.dp, vertical = 1.dp),
+    )
 }
 
 private val HorizontalPadding = 16.dp
@@ -565,6 +679,7 @@ private fun PreferenceRow(
     title: String,
     subtitle: String? = null,
     onClick: (() -> Unit)? = null,
+    advanced: Boolean = false,
     trailing: @Composable (() -> Unit)? = null,
 ) {
     Row(
@@ -583,6 +698,7 @@ private fun PreferenceRow(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
+            if (advanced) AdvancedTag()
             if (!subtitle.isNullOrBlank()) {
                 Text(
                     text = subtitle,
@@ -605,12 +721,14 @@ private fun SwitchPreferenceRow(
     preference: Preference<Boolean>,
     title: String,
     subtitle: String? = null,
+    advanced: Boolean = false,
 ) {
     val checked by preference.collectAsState()
     PreferenceRow(
         title = title,
         subtitle = subtitle,
         onClick = { preference.set(!checked) },
+        advanced = advanced,
         trailing = {
             Switch(
                 checked = checked,
@@ -627,6 +745,7 @@ private fun <T> ListPreferenceRow(
     entries: List<Pair<T, String>>,
     subtitle: String? = null,
     dialogNote: String? = null,
+    advanced: Boolean = false,
 ) {
     val value by preference.collectAsState()
     var dialogShown by rememberSaveable { mutableStateOf(false) }
@@ -642,6 +761,7 @@ private fun <T> ListPreferenceRow(
         title = title,
         subtitle = subtitle ?: effectiveEntries.firstOrNull { it.first == value }?.second,
         onClick = { dialogShown = true },
+        advanced = advanced,
     )
 
     if (dialogShown) {
@@ -880,6 +1000,7 @@ private fun SliderPreferenceRow(
     preference: Preference<Int>,
     title: String,
     valueRange: IntProgression,
+    advanced: Boolean = false,
 ) {
     val value by preference.collectAsState()
     val clampedValue = value.coerceIn(valueRange.first, valueRange.last)
@@ -897,6 +1018,9 @@ private fun SliderPreferenceRow(
         titleStyle = MaterialTheme.typography.titleLarge.copy(fontSize = 16.sp),
         modifier = Modifier.padding(horizontal = HorizontalPadding, vertical = VerticalPadding),
     )
+    if (advanced) {
+        Box(modifier = Modifier.padding(start = HorizontalPadding).offset(y = (-12).dp)) { AdvancedTag() }
+    }
 }
 
 @Composable
@@ -906,8 +1030,11 @@ private fun TextPreferenceField(
     supportingText: String,
     keyboardType: KeyboardType,
     isPassword: Boolean = false,
+    // a new revision reloads the text from the preference (set elsewhere, e.g. by a scan)
+    revision: Int = 0,
+    action: (@Composable () -> Unit)? = null,
 ) {
-    var text by rememberSaveable { mutableStateOf(preference.get()) }
+    var text by rememberSaveable(revision) { mutableStateOf(preference.get()) }
     var visible by rememberSaveable { mutableStateOf(false) }
 
     val trailingIcon: (@Composable () -> Unit)? = if (isPassword) {
@@ -924,7 +1051,7 @@ private fun TextPreferenceField(
             }
         }
     } else {
-        null
+        action
     }
 
     OutlinedTextField(

@@ -58,6 +58,9 @@ dependencies {
     implementation(libs.androidx.compose.uiUtil)
     implementation(libs.voyager.navigator)
     implementation(libs.reorderable)
+    // QR scanner for pairing: the app already ships it (SY sync), no Play services needed
+    implementation(sylibs.zxing.android.embedded)
+    implementation(libs.androidx.activity.compose)
 
     testImplementation(libs.bundles.test)
     testRuntimeOnly(libs.junit.platform.launcher)

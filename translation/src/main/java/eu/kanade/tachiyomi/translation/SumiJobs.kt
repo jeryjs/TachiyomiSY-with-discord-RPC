@@ -27,9 +27,11 @@ data class SumiJobContext(
  * a number is clamped to the cached `/v1/info` context.max_depth so the server never answers 400.
  */
 object ContextDepth {
-    fun resolve(setting: String, info: SumiInfo?): Int? {
-        if (setting == TranslationPreferences.CONTEXT_DEPTH_SERVER) return null
-        val d = setting.toIntOrNull()?.coerceAtLeast(0) ?: return null
+    const val DEFAULT = 1
+
+    /** The depth sent with every job: the setting (default 1), clamped to the server's max_depth. */
+    fun resolve(setting: String, info: SumiInfo?): Int {
+        val d = (setting.toIntOrNull() ?: DEFAULT).coerceAtLeast(0)
         val max = info?.context?.maxDepth ?: return d
         return d.coerceAtMost(max.coerceAtLeast(0))
     }

@@ -96,14 +96,16 @@ class TranslationPreferences(
     )
 
     /**
-     * Cross-page context depth. [CONTEXT_DEPTH_SERVER] uses the server's default depth from
-     * `/v1/info`; numeric depths up to `context.max_depth` become selectable once `/v1/info` has
-     * been fetched.
+     * Cross-page context depth (previous pages the translator reads), always sent and clamped to
+     * the server's `context.max_depth`. An advanced setting.
      */
     val contextDepth: Preference<String> = preferenceStore.getString(
         "pref_translation_context_depth",
-        CONTEXT_DEPTH_SERVER,
+        DEFAULT_CONTEXT_DEPTH,
     )
+
+    /** Shows the technical rows of the settings screen (each carries an Advanced tag). */
+    val showAdvanced: Preference<Boolean> = preferenceStore.getBoolean("pref_translation_show_advanced", false)
 
     /** Last successful `/v1/info` response (JSON), so server choices survive app restarts. */
     val infoCache: Preference<String> = preferenceStore.getString("pref_translation_info_cache", "")
@@ -129,6 +131,6 @@ class TranslationPreferences(
     }
 
     companion object {
-        const val CONTEXT_DEPTH_SERVER = "server"
+        val DEFAULT_CONTEXT_DEPTH = ContextDepth.DEFAULT.toString()
     }
 }

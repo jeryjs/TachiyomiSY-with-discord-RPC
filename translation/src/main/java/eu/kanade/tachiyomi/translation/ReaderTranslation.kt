@@ -34,7 +34,7 @@ class ReaderTranslation(
 ) {
     sealed interface Display {
         data object Original : Display
-        data class Translated(val open: () -> InputStream, val fromCache: Boolean, val millis: Long) : Display
+        data class Translated(val open: () -> InputStream, val fromCache: Boolean, val millis: Long, val partial: Boolean = false) : Display
         data class Failed(val failed: PageTranslation.Failed) : Display
     }
 
@@ -152,6 +152,9 @@ class ReaderTranslation(
     fun wantsTranslation(key: PageKey): Boolean =
         isPageTranslated(key.chapterId, key.mangaId, key.pageIndex) && !storage.isOriginalDeleted(key.chapterId)
 
+    /** The partial result that just finished streaming for [key] (once), or null. */
+    fun partialStream(key: PageKey): (() -> InputStream)? = if (wantsTranslation(key)) translator.takePartial(key) else null
+
     /** Local cache hit (no network), or null. */
     fun cachedStream(key: PageKey): (() -> InputStream)? = if (wantsTranslation(key)) translator.cached(key) else null
 
@@ -160,7 +163,7 @@ class ReaderTranslation(
         if (!wantsTranslation(key)) return Display.Original
         failures[k]?.let { return Display.Failed(it) }
         return when (val r = translator.translate(key, visibleNow = current == k, bytes = original)) {
-            is PageTranslation.Done -> Display.Translated(r.open, r.fromCache, r.millis)
+            is PageTranslation.Done -> Display.Translated(r.open, r.fromCache, r.millis, r.partial)
             is PageTranslation.Failed -> {
                 failures[k] = r
                 Display.Failed(r)

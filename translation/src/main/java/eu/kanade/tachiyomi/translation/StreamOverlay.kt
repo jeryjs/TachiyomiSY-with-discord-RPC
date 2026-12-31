@@ -36,6 +36,7 @@ class StreamOverlay(
     private var updates: (() -> Flow<StreamUpdate>)? = null
     private var onDone: (() -> Unit)? = null
     private var finishing = false
+    private var partial = false
     private var resume = false
     private var doneAt = 0L
 
@@ -85,8 +86,8 @@ class StreamOverlay(
     /** The holder decoded a new image (call before ImageSwap.reveal). */
     fun onImageShown() {
         if (finishing) {
-            log("swap ms=" + (SystemClock.elapsedRealtime() - doneAt) + " after done")
-            stop()
+            log("swap ms=" + (SystemClock.elapsedRealtime() - doneAt) + " after done" + if (partial) " (partial)" else "")
+            if (partial) showPartial() else stop()
             return
         }
         order()
@@ -100,9 +101,27 @@ class StreamOverlay(
         updates = null
         onDone = null
         finishing = false
+        partial = false
         resume = false
         overlay.clear()
         mark.hide()
+    }
+
+    /** Stream finished with some lines untranslated: drop the overlay, keep [key] so a tap streams again. */
+    private fun showPartial() {
+        job = null
+        finishing = false
+        partial = false
+        overlay.clear()
+        attach()
+        mark.partial { launch() }
+    }
+
+    /** One-shot mode: the shown page is partly untranslated; a tap runs [retry]. */
+    fun markPartial(retry: () -> Unit) {
+        stop()
+        attach()
+        mark.partial(retry)
     }
 
     private fun launch() {
@@ -110,6 +129,7 @@ class StreamOverlay(
         val k = key ?: return
         job?.cancel()
         finishing = false
+        partial = false
         attach()
         mark.indeterminate()
         val t0 = SystemClock.elapsedRealtime()
@@ -159,7 +179,9 @@ class StreamOverlay(
                             }
                         }
                         is StreamUpdate.Done -> {
-                            mark.done()
+                            // a partial page keeps its ring until the swap, then shows the partial mark
+                            partial = u.partial
+                            if (!partial) mark.done()
                             finishing = true
                             doneAt = SystemClock.elapsedRealtime()
                             log("done ms=" + ms() + " patches=" + patches + " inline=" + inline + " cache=" + u.fromCache)

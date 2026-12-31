@@ -65,7 +65,7 @@ object MarkPlacement {
  */
 class TranslationMarkView(context: Context) : View(context) {
 
-    private enum class State { HIDDEN, SPIN, TRANSFER, ARC, DONE, FAILED }
+    private enum class State { HIDDEN, SPIN, TRANSFER, ARC, DONE, FAILED, PARTIAL }
 
     private var state = State.HIDDEN
     private var transfer = 0f
@@ -98,6 +98,8 @@ class TranslationMarkView(context: Context) : View(context) {
     }
     private val spin = Paint(arc)
     private val error = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ERROR }
+    private val partialDot = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = PARTIAL }
+    private var onPartialTap: (() -> Unit)? = null
     private val glyph = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.WHITE
         textAlign = Paint.Align.CENTER
@@ -109,7 +111,13 @@ class TranslationMarkView(context: Context) : View(context) {
     private var onDetails: (() -> Unit)? = null
 
     init {
-        setOnClickListener { if (state == State.FAILED) onRetry?.invoke() }
+        setOnClickListener {
+            when (state) {
+                State.FAILED -> onRetry?.invoke()
+                State.PARTIAL -> onPartialTap?.invoke()
+                else -> Unit
+            }
+        }
         setOnLongClickListener {
             if (state != State.FAILED) return@setOnLongClickListener false
             onDetails?.invoke()
@@ -124,7 +132,9 @@ class TranslationMarkView(context: Context) : View(context) {
     // a tap on the failure mark must not also reach the reader's tap zones (it turned the page)
     @android.annotation.SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: android.view.MotionEvent): Boolean {
-        if (event.actionMasked == android.view.MotionEvent.ACTION_DOWN && state == State.FAILED) touchOwned = true
+        if (event.actionMasked == android.view.MotionEvent.ACTION_DOWN && (state == State.FAILED || state == State.PARTIAL)) {
+            touchOwned = true
+        }
         return super.onTouchEvent(event)
     }
 
@@ -191,9 +201,25 @@ class TranslationMarkView(context: Context) : View(context) {
         invalidate()
     }
 
+    /** Shown page is partly untranslated: a quiet ring with a small amber dot; tap runs [onTap]. */
+    fun partial(onTap: () -> Unit) {
+        animate().cancel()
+        alpha = 1f
+        state = State.PARTIAL
+        onDetails = null
+        onPartialTap = onTap
+        isClickable = true
+        isLongClickable = false
+        contentDescription = context.stringResource(SYMR.strings.translation_partial)
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
+        visibility = VISIBLE
+        invalidate()
+    }
+
     fun hide() {
         animate().cancel()
         state = State.HIDDEN
+        onPartialTap = null
         onDetails = null
         isClickable = false
         isLongClickable = false
@@ -293,6 +319,10 @@ class TranslationMarkView(context: Context) : View(context) {
                 glyph.alpha = (255 * t).toInt()
                 canvas.drawText("!", cx, cy - (glyph.descent() + glyph.ascent()) / 2, glyph)
             }
+            State.PARTIAL -> {
+                canvas.drawOval(oval, track)
+                canvas.drawCircle(cx, cy, width * PARTIAL_DOT, partialDot)
+            }
             State.HIDDEN -> Unit
         }
         if (again && live()) postInvalidateOnAnimation()
@@ -352,6 +382,8 @@ class TranslationMarkView(context: Context) : View(context) {
         private const val TRACK = 0x40FFFFFF
         private const val FILL = 0xCCFFFFFF.toInt()
         private const val ERROR = 0xFFD32F2F.toInt()
+        private const val PARTIAL = 0xCCFFB300.toInt()
+        private const val PARTIAL_DOT = 0.14f
 
         /** Arc moves to a new stage over this many PATCH_FADE_MS (still the ImageSwap constant). */
         private const val ARC_EASE = 2

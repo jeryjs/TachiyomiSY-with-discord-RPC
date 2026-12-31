@@ -102,7 +102,7 @@ object TranslationReader {
                 if (!v.isReady || v.sourceToViewCoord(0f, 0f, pt) == null) return@Mapper false
                 OverlayMapping.pager(
                     rect, w, h, v.sWidth, v.sHeight,
-                    rotated = v.imageRotation.rotation.toInt() != 0,
+                    rotated = v.imageRotation.rotation != 0,
                     scale = v.scale,
                     tx = pt.x + v.left,
                     ty = pt.y + v.top,
@@ -158,6 +158,12 @@ object TranslationReader {
         if (!rt.wantsTranslation(key)) return original.also { overlay?.stop() }
         val t0 = System.nanoTime()
         // cache lookups touch SAF (binder calls): off the main thread, webtoon binds run on Main
+        // the partial result that just finished streaming (shown once, never cached)
+        withContext(Dispatchers.IO) { rt.partialStream(key) }?.let { open ->
+            overlay?.keep(key)
+            log(key, "partial", t0)
+            return open
+        }
         withContext(Dispatchers.IO) { rt.cachedStream(key) }?.let { open ->
             overlay?.keep(key)
             log(key, "cache", t0)
@@ -178,6 +184,7 @@ object TranslationReader {
             ReaderTranslation.Display.Original -> original
             is ReaderTranslation.Display.Translated -> {
                 log(key, if (d.fromCache) "cache" else "server", t0)
+                if (d.partial) withContext(Dispatchers.Main) { overlay?.markPartial { rt.refresh(key) } }
                 d.open
             }
             is ReaderTranslation.Display.Failed -> throw TranslationPageException(d.failed)

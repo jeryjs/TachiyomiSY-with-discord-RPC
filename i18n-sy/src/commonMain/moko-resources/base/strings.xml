@@ -747,6 +747,7 @@ When this option is disabled, the gestures still work the same way, but those in
     <string name="translation_show_original_page">Show original page</string>
     <string name="translation_show_translated_page">Show translated page</string>
     <string name="translation_failed">Translation failed</string>
+    <string name="translation_partial">Partly translated. Tap to try again</string>
     <string name="translation_after_translating">After translating</string>
     <string name="translation_keep_original">Keep original</string>
     <string name="translation_delete_original">Delete original</string>

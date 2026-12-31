@@ -48,7 +48,8 @@ data class PageKey(
 
 sealed interface PageTranslation {
     /** [open] reads through the storage provider (SAF/SD card safe); never a raw File. */
-    data class Done(val open: () -> InputStream, val fromCache: Boolean, val millis: Long) : PageTranslation
+    // partial: some lines stayed untranslated; shown once, never cached
+    data class Done(val open: () -> InputStream, val fromCache: Boolean, val millis: Long, val partial: Boolean = false) : PageTranslation
     data class Failed(val failure: SumiFailure, val key: PageKey, val atMillis: Long) : PageTranslation
 }
 
@@ -71,7 +72,7 @@ sealed interface StreamUpdate {
     data class Transfer(val upload: Boolean, val fraction: Float) : StreamUpdate
 
     /** The final page is in the local cache. */
-    data class Done(val fromCache: Boolean, val millis: Long) : StreamUpdate
+    data class Done(val fromCache: Boolean, val millis: Long, val partial: Boolean = false) : StreamUpdate
     data class Failed(val failed: PageTranslation.Failed) : StreamUpdate
 }
 
@@ -121,6 +122,9 @@ class PageTranslator(
     private val backgroundQ = Channel<Job>(Channel.UNLIMITED)
     private val clientLock = Mutex()
 
+    /** Partial results kept for the one re-render after done; never written to the cache. */
+    private val partials = LinkedHashMap<Pair<Long, Int>, Pair<String, ByteArray>>()
+
     /** Just-finished results served from memory while the (SAF, SD card) cache write runs off the swap path. */
     private val recent = object : LinkedHashMap<Pair<Long, Int>, Pair<String, ByteArray>>(8, 0.75f, true) {
         override fun removeEldestEntry(e: MutableMap.MutableEntry<Pair<Long, Int>, Pair<String, ByteArray>>) = size > RECENT
@@ -149,6 +153,15 @@ class PageTranslator(
             }
         }
     }
+
+    /**
+     * A partial result just finished for [key], handed out once (the re-render right after `done`).
+     * Any later view asks the server again, which reruns partial jobs.
+     */
+    fun takePartial(key: PageKey): (() -> InputStream)? =
+        synchronized(partials) { partials.remove(key.chapterId to key.pageIndex) }
+            ?.takeIf { it.first == optionsKey() }
+            ?.let { (_, b) -> { b.inputStream() } }
 
     /** Cheap cache check (local disk only). */
     fun cached(key: PageKey): (() -> InputStream)? {
@@ -426,7 +439,7 @@ class PageTranslator(
         StreamUpdate.Failed(PageTranslation.Failed(f, key, System.currentTimeMillis()))
 
     private fun toUpdate(r: PageTranslation): StreamUpdate = when (r) {
-        is PageTranslation.Done -> StreamUpdate.Done(r.fromCache, r.millis)
+        is PageTranslation.Done -> StreamUpdate.Done(r.fromCache, r.millis, r.partial)
         is PageTranslation.Failed -> StreamUpdate.Failed(r)
     }
 
@@ -528,7 +541,11 @@ class PageTranslator(
             // Some text was left untranslated: show it, but keep it out of every cache so the next
             // view asks again (the server reruns partial jobs instead of reusing them).
             trace("p=" + key.pageIndex + " partial result, not cached")
-            return PageTranslation.Done({ result.inputStream() }, false, millis())
+            synchronized(partials) {
+                partials[key.chapterId to key.pageIndex] = p.optionsKey to result
+                while (partials.size > MAX_PARTIALS) partials.remove(partials.keys.first())
+            }
+            return PageTranslation.Done({ result.inputStream() }, false, millis(), partial = true)
         }
         val entry = TranslationCache.Entry(key.pageIndex, p.format, p.sha, jobId, resultSha, p.optionsKey, 0)
         val k = key.chapterId to key.pageIndex
@@ -568,6 +585,7 @@ class PageTranslator(
         /** An attached waiter gives up on an owner without progress after this long. */
         internal var OWNER_STALL_MS = 30_000L
         private const val MAX_ATTACH = 2
+        private const val MAX_PARTIALS = 4
         private val POLL_RETRY = SumiNetErrors.TRANSIENT
         private const val POLL_MAX_RETRIES = 25
         private const val POLL_BASE_MS = 250L

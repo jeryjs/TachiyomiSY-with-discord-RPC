@@ -220,6 +220,12 @@ class TranslationQueue(
                 )
                 return
             }
+            // partly untranslated pages are not stored: the chapter is not done (and its original must stay)
+            val partial = results.count { it is PageTranslation.Done && it.partial }
+            if (partial > 0) {
+                setState(task.chapterId, QueuedTranslation.State.Failed(null, "$partial pages partly untranslated", partial))
+                return
+            }
             onTranslated(task, total, false)
             if (deleteOriginal() && chapters.deleteOriginal(task.mangaId, task.chapterId)) {
                 onTranslated(task, total, true)

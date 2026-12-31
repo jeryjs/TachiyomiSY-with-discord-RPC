@@ -252,7 +252,7 @@ class PageTranslator(
             trace(tag + "submitted ms=" + ms() + " state=" + st.state)
             if (st.isTerminal) {
                 terminal = true
-                send(own(finish(cl, key, p, st.id, st.state, st.result, st.error, ms, down)))
+                send(own(finish(cl, key, p, st.id, st.state, st.result, st.error, ms, down, st.partial)))
                 return@channelFlow
             }
             if (!shown) {
@@ -267,7 +267,7 @@ class PageTranslator(
                     becameVisible.cancel()
                     terminal = true
                     trace(tag + "background-done ms=" + ms())
-                    send(own(finish(cl, key, p, end.id, end.state, end.result, end.error, ms, down)))
+                    send(own(finish(cl, key, p, end.id, end.state, end.result, end.error, ms, down, end.partial)))
                     return@channelFlow
                 }
                 ended.cancel()
@@ -301,7 +301,7 @@ class PageTranslator(
                     is SumiStreamEvent.Done -> {
                         terminal = true
                         trace(tag + "sse-done ms=" + ms())
-                        send(own(finish(cl, key, p, jobId ?: st.id, "done", ev.result, null, ms, down)))
+                        send(own(finish(cl, key, p, jobId ?: st.id, "done", ev.result, null, ms, down, ev.partial)))
                     }
                     is SumiStreamEvent.Failed -> {
                         terminal = true
@@ -512,6 +512,7 @@ class PageTranslator(
         error: SumiError?,
         millis: () -> Long,
         onDownload: ((Float) -> Unit)? = null,
+        partial: Boolean = false,
     ): PageTranslation {
         if (state != "done" || resultSha == null) {
             val f = SumiErrorMapper.fromError(error ?: SumiError("internal", "Job " + state))
@@ -521,10 +522,16 @@ class PageTranslator(
         val t = System.nanoTime()
         val result = c.getBlob(resultSha, onDownload)
         val t2 = System.nanoTime()
+        trace("p=" + key.pageIndex + " result-get ms=" + (t2 - t) / 1_000_000 + " bytes=" + result.size)
+        if (partial) {
+            // Some text was left untranslated: show it, but keep it out of every cache so the next
+            // view asks again (the server reruns partial jobs instead of reusing them).
+            trace("p=" + key.pageIndex + " partial result, not cached")
+            return PageTranslation.Done({ result.inputStream() }, false, millis())
+        }
         val entry = TranslationCache.Entry(key.pageIndex, p.format, p.sha, jobId, resultSha, p.optionsKey, 0)
         val k = key.chapterId to key.pageIndex
         synchronized(recent) { recent[k] = p.optionsKey to result }
-        trace("p=" + key.pageIndex + " result-get ms=" + (t2 - t) / 1_000_000 + " bytes=" + result.size)
         scope.launch {
             val w = System.nanoTime()
             cache.put(key.ref, entry, result)
@@ -546,7 +553,7 @@ class PageTranslator(
             var st = c.submit(p.sha, { p.upload }, p.request, confidentPut = !cache.knowsSource(key.ref, p.sha))
             j.submitted.complete(c to st.id)
             st = poll(c, st, p)
-            finish(c, key, p, st.id, st.state, st.result, st.error, ms)
+            finish(c, key, p, st.id, st.state, st.result, st.error, ms, partial = st.partial)
         } catch (e: CancellationException) {
             throw e
         } catch (e: SumiException) {

@@ -47,6 +47,8 @@ class SumiEventParserTest {
         val p = SumiEventParser.parse("patch", """{"seq":4,"rect":[1,2,3,4],"layer":"sfx","blob":"ab"}""")
         p shouldBe SumiStreamEvent.Patch(SumiPatch(4, listOf(1, 2, 3, 4), "sfx", "ab"))
         SumiEventParser.parse("done", """{"result":"cafe"}""") shouldBe SumiStreamEvent.Done("cafe")
+        SumiEventParser.parse("done", """{"result":"cafe","partial":true}""") shouldBe
+            SumiStreamEvent.Done("cafe", partial = true)
     }
 
     @Test

@@ -52,6 +52,8 @@ data class SumiJobState(
     @SerialName("queue_position") val queuePosition: Int? = null,
     val result: String? = null,
     val error: SumiError? = null,
+    /** done, but some text was left untranslated: the server reruns it on the next request; never cache it. */
+    val partial: Boolean = false,
 ) {
     val isTerminal: Boolean get() = state in TERMINAL
 

@@ -39,7 +39,8 @@ sealed interface SumiStreamEvent {
     data class Stage(val stage: String?, val queuePosition: Int?) : SumiStreamEvent
     data class Blocks(val blocks: List<SumiBlock>) : SumiStreamEvent
     data class Patch(val patch: SumiPatch) : SumiStreamEvent
-    data class Done(val result: String) : SumiStreamEvent
+    /** [partial]: some text was left untranslated (translator failure) - show it, never cache it. */
+    data class Done(val result: String, val partial: Boolean = false) : SumiStreamEvent
     data class Failed(val error: SumiError) : SumiStreamEvent
 }
 
@@ -54,7 +55,7 @@ object SumiEventParser {
     private data class BlocksData(val blocks: List<SumiBlock> = emptyList())
 
     @Serializable
-    private data class DoneData(val result: String? = null)
+    private data class DoneData(val result: String? = null, val partial: Boolean = false)
 
     @Serializable
     private data class FailedData(val error: SumiError? = null)
@@ -71,7 +72,9 @@ object SumiEventParser {
             }
             "blocks" -> SumiStreamEvent.Blocks(json.decodeFromString(BlocksData.serializer(), data).blocks)
             "patch" -> SumiStreamEvent.Patch(json.decodeFromString(SumiPatch.serializer(), data))
-            "done" -> SumiStreamEvent.Done(json.decodeFromString(DoneData.serializer(), data).result ?: throw bad(type))
+            "done" -> json.decodeFromString(DoneData.serializer(), data).let {
+                SumiStreamEvent.Done(it.result ?: throw bad(type), it.partial)
+            }
             "failed" -> SumiStreamEvent.Failed(
                 json.decodeFromString(FailedData.serializer(), data).error ?: SumiError("internal", "Job failed"),
             )

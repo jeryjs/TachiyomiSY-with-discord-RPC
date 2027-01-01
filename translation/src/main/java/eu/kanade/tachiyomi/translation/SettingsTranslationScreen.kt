@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
@@ -374,10 +375,14 @@ object SettingsTranslationScreen : Screen {
                     )
                 }
                 item {
-                    SwitchPreferenceRow(
-                        preference = preferences.autoTranslate,
+                    MultiSelectPreferenceRow(
+                        preference = preferences.autoTranslateTriggers,
                         title = stringResource(SYMR.strings.translation_auto_translate),
-                        subtitle = stringResource(SYMR.strings.translation_auto_translate_summary),
+                        entries = listOf(
+                            AutoTranslateTrigger.READING.key to stringResource(SYMR.strings.translation_auto_translate_reading),
+                            AutoTranslateTrigger.DOWNLOAD.key to stringResource(SYMR.strings.translation_auto_translate_download),
+                        ),
+                        emptyText = stringResource(SYMR.strings.translation_auto_translate_off),
                     )
                 }
                 item {
@@ -839,6 +844,72 @@ private fun <T> ListPreferenceDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismissRequest) {
+                Text(text = stringResource(MR.strings.action_cancel))
+            }
+        },
+    )
+}
+
+/**
+ * Flat multi-select (checkboxes, applied on OK). Nothing selected shows [emptyText]; stored keys that
+ * are not in [entries] are kept.
+ */
+@Composable
+private fun MultiSelectPreferenceRow(
+    preference: Preference<Set<String>>,
+    title: String,
+    entries: List<Pair<String, String>>,
+    emptyText: String,
+) {
+    val values by preference.collectAsState()
+    var dialogShown by rememberSaveable { mutableStateOf(false) }
+    val subtitle = remember(values, entries, emptyText) {
+        entries.filter { it.first in values }.joinToString { it.second }.ifEmpty { emptyText }
+    }
+
+    PreferenceRow(title = title, subtitle = subtitle, onClick = { dialogShown = true })
+
+    if (!dialogShown) return
+    var selected by remember { mutableStateOf(values) }
+    AlertDialog(
+        onDismissRequest = { dialogShown = false },
+        title = { Text(text = title) },
+        text = {
+            Column {
+                entries.forEach { (key, label) ->
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .clip(MaterialTheme.shapes.small)
+                            .toggleable(
+                                value = key in selected,
+                                onValueChange = { selected = if (it) selected + key else selected - key },
+                            )
+                            .fillMaxWidth()
+                            .minimumInteractiveComponentSize(),
+                    ) {
+                        Checkbox(checked = key in selected, onCheckedChange = null)
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.padding(start = 24.dp),
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    preference.set(selected)
+                    dialogShown = false
+                },
+            ) {
+                Text(text = stringResource(MR.strings.action_ok))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = { dialogShown = false }) {
                 Text(text = stringResource(MR.strings.action_cancel))
             }
         },

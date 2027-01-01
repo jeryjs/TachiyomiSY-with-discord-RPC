@@ -53,8 +53,8 @@ class MangaLanguageHintTest {
     @Test
     fun `EH english gallery on all-language source is skipped for english target`() {
         val hint = MangaLanguageHint.fromEhMetadata(meta("""{"language":"English"}"""))
-        val settings = AutoTranslateSettings(enabled = true, autoTranslate = true, sourceIds = setOf("6"))
-        assertFalse(AutoTranslateFilter.shouldAutoTranslate(6L, "all", hint, "en", settings))
+        val settings = AutoTranslateSettings(enabled = true, triggers = setOf(AutoTranslateTrigger.READING), sourceIds = setOf("6"))
+        assertFalse(AutoTranslateFilter.shouldAutoTranslate(6L, "all", hint, "en", settings, AutoTranslateTrigger.READING))
     }
 
     @Test

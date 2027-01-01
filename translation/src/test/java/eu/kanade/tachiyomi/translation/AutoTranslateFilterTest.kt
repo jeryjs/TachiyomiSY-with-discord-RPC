@@ -1,5 +1,7 @@
 package eu.kanade.tachiyomi.translation
 
+import eu.kanade.tachiyomi.translation.AutoTranslateTrigger.DOWNLOAD
+import eu.kanade.tachiyomi.translation.AutoTranslateTrigger.READING
 import eu.kanade.tachiyomi.translation.MangaTranslateMode.DEFAULT
 import eu.kanade.tachiyomi.translation.MangaTranslateMode.OFF
 import eu.kanade.tachiyomi.translation.MangaTranslateMode.ON
@@ -11,7 +13,7 @@ import org.junit.jupiter.api.Test
 
 class AutoTranslateFilterTest {
 
-    private val all = AutoTranslateSettings(enabled = true, autoTranslate = true, sourceIds = emptySet())
+    private val all = AutoTranslateSettings(enabled = true, triggers = setOf(READING, DOWNLOAD), sourceIds = emptySet())
     private val picked = all.copy(sourceIds = setOf("1", "2"))
 
     private fun decide(
@@ -21,7 +23,8 @@ class AutoTranslateFilterTest {
         target: String = "en",
         settings: AutoTranslateSettings = all,
         mode: MangaTranslateMode = DEFAULT,
-    ) = AutoTranslateFilter.shouldAutoTranslate(sourceId, sourceLang, hint, target, settings, mode)
+        trigger: AutoTranslateTrigger = READING,
+    ) = AutoTranslateFilter.shouldAutoTranslate(sourceId, sourceLang, hint, target, settings, trigger, mode)
 
     @Test
     fun `master switch off blocks even a per-manga On`() {
@@ -30,9 +33,35 @@ class AutoTranslateFilterTest {
     }
 
     @Test
-    fun `auto-translate off blocks unless the manga is On`() {
-        assertFalse(decide(settings = all.copy(autoTranslate = false)))
-        assertTrue(decide(settings = all.copy(autoTranslate = false), mode = ON))
+    fun `no trigger selected is off unless the manga is On`() {
+        val off = all.copy(triggers = emptySet())
+        for (t in AutoTranslateTrigger.entries) {
+            assertFalse(decide(settings = off, trigger = t))
+            assertTrue(decide(settings = off, trigger = t, mode = ON))
+        }
+    }
+
+    @Test
+    fun `each caller honours only its own trigger`() {
+        assertTrue(decide(trigger = READING))
+        assertTrue(decide(trigger = DOWNLOAD))
+        val reading = all.copy(triggers = setOf(READING))
+        assertTrue(decide(settings = reading, trigger = READING))
+        assertFalse(decide(settings = reading, trigger = DOWNLOAD))
+        val download = all.copy(triggers = setOf(DOWNLOAD))
+        assertFalse(decide(settings = download, trigger = READING))
+        assertTrue(decide(settings = download, trigger = DOWNLOAD))
+        // the trigger gate comes before the source list and language skip, which still apply
+        assertFalse(decide(sourceId = 3, settings = reading.copy(sourceIds = setOf("1")), trigger = READING))
+        assertFalse(decide(sourceLang = "en", settings = download, trigger = DOWNLOAD))
+    }
+
+    @Test
+    fun `trigger keys are stable, default to both, and ignore unknown keys`() {
+        assertEquals(setOf("reading", "download"), AutoTranslateTrigger.DEFAULT_KEYS)
+        assertEquals(setOf(READING, DOWNLOAD), AutoTranslateTrigger.fromKeys(AutoTranslateTrigger.DEFAULT_KEYS))
+        assertEquals(setOf(DOWNLOAD), AutoTranslateTrigger.fromKeys(setOf("download", "bogus")))
+        assertTrue(AutoTranslateTrigger.fromKeys(emptySet()).isEmpty())
     }
 
     @Test

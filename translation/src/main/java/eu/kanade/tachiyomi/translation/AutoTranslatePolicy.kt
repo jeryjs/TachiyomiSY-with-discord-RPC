@@ -15,8 +15,16 @@ class AutoTranslatePolicy(
 ) {
     data class Decision(val translate: Boolean, val contentLang: String?)
 
-    /** [modeMangaId]: whose per-manga mode applies (the merged parent when reading a merged child). */
-    suspend fun decide(manga: Manga, sourceLang: String?, modeMangaId: Long = manga.id): Decision {
+    /**
+     * [trigger]: the caller's mode (reader = while reading, downloader = after download); each honours only its own.
+     * [modeMangaId]: whose per-manga mode applies (the merged parent when reading a merged child).
+     */
+    suspend fun decide(
+        manga: Manga,
+        sourceLang: String?,
+        trigger: AutoTranslateTrigger,
+        modeMangaId: Long = manga.id,
+    ): Decision {
         val hint = runCatching { languageHint.await(manga) }.getOrNull()
         val translate = AutoTranslateFilter.shouldAutoTranslate(
             sourceId = manga.source,
@@ -24,6 +32,7 @@ class AutoTranslatePolicy(
             mangaLangHint = hint,
             targetLang = prefs.targetLanguage.get(),
             settings = prefs.autoTranslateSettings(),
+            trigger = trigger,
             mangaMode = prefs.mangaMode(modeMangaId).get(),
         )
         return Decision(translate, hint ?: sourceLang)

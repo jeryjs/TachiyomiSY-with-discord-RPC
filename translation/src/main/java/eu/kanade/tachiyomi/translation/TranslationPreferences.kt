@@ -13,7 +13,7 @@ import tachiyomi.i18n.sy.SYMR
  * Preferences of the translation connector.
  *
  * Defaults: off by default, WebP 95 shared by upload and download,
- * streaming on, auto-translate on (the master switch is off), "server" context depth.
+ * streaming on, auto-translate while reading and after download (the master switch is off), "server" context depth.
  */
 @Inject
 @SingleIn(AppScope::class)
@@ -59,9 +59,9 @@ class TranslationPreferences(
         MarkPosition.BOTTOM_CENTER,
     )
 
-    /** Auto-translate while reading and after download. */
-    val autoTranslate: Preference<Boolean> =
-        preferenceStore.getBoolean("pref_translation_auto_translate", true)
+    /** When auto-translate runs: [AutoTranslateTrigger] keys, both by default; none selected = off. */
+    val autoTranslateTriggers: Preference<Set<String>> =
+        preferenceStore.getStringSet("pref_translation_auto_translate_triggers", AutoTranslateTrigger.DEFAULT_KEYS)
 
     /** Source ids (as strings) to auto-translate. Empty (default) = every source. */
     val autoTranslateSources: Preference<Set<String>> =
@@ -91,7 +91,7 @@ class TranslationPreferences(
 
     fun autoTranslateSettings() = AutoTranslateSettings(
         enabled = enabled.get(),
-        autoTranslate = autoTranslate.get(),
+        triggers = AutoTranslateTrigger.fromKeys(autoTranslateTriggers.get()),
         sourceIds = autoTranslateSources.get(),
     )
 

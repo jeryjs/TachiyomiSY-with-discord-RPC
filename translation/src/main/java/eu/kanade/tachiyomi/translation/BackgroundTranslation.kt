@@ -62,7 +62,7 @@ class BackgroundTranslation(
     private val hook = DownloadTranslateHook(
         enabled = { prefs.enabled.get() },
         consumeForced = storage::consumeForced,
-        policy = { m, lang -> policy.decide(m, lang).translate },
+        policy = { m, lang -> policy.decide(m, lang, AutoTranslateTrigger.DOWNLOAD).translate },
         enqueue = ::enqueue,
     )
 

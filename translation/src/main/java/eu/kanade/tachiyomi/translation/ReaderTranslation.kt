@@ -90,7 +90,7 @@ class ReaderTranslation(
     suspend fun decideManga(manga: tachiyomi.domain.manga.model.Manga, sourceLang: String?, modeMangaId: Long = manga.id) {
         mangaPaths.getOrPut(manga.id) { downloaded.mangaPath(manga) }
         if (mangaDefault.containsKey(manga.id)) return
-        val d = policy.decide(manga, sourceLang, modeMangaId)
+        val d = policy.decide(manga, sourceLang, AutoTranslateTrigger.READING, modeMangaId)
         d.contentLang?.let { mangaLang.putIfAbsent(manga.id, it) }
         if (mangaDefault.putIfAbsent(manga.id, d.translate) == null) _tick.update { it + 1 }
     }

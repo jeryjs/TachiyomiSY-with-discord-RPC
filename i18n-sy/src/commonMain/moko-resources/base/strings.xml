@@ -744,7 +744,9 @@ When this option is disabled, the gestures still work the same way, but those in
     <string name="translation_mark_bottom_center">Bottom center</string>
     <string name="translation_mark_bottom_right">Bottom right</string>
     <string name="translation_auto_translate">Auto-translate</string>
-    <string name="translation_auto_translate_summary">Translate chapters while reading and after download.</string>
+    <string name="translation_auto_translate_reading">While reading</string>
+    <string name="translation_auto_translate_download">After download</string>
+    <string name="translation_auto_translate_off">Off</string>
     <string name="translation_show_reader_button">Show translate button in reader</string>
     <string name="translation_show_reader_button_summary">Translate page stays in the page long-press menu.</string>
     <string name="translation_series_auto_translate">Auto-translate this series</string>

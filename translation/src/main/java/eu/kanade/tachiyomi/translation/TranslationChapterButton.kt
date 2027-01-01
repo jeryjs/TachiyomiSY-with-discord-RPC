@@ -40,6 +40,9 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import mihon.core.metro.metroGraph
+import mihon.icons.sy.custommaterialsymbols.SYCustomMaterialSymbols
+import mihon.icons.sy.custommaterialsymbols.rounded.TranslateCircle
+import mihon.icons.sy.custommaterialsymbols.rounded.TranslateCircleOutline
 import mihon.icons.sy.materialsymbols.SYMaterialSymbols
 import mihon.icons.sy.materialsymbols.rounded.Translate
 import tachiyomi.i18n.MR
@@ -241,10 +244,10 @@ private fun TranslatedButton(
     var menu by remember { mutableStateOf(false) }
     ButtonBox(enabled, modifier, onClick = { menu = true }, onLongClick = { menu = true }) {
         Icon(
-            imageVector = SYMaterialSymbols.Rounded.Translate,
+            imageVector = SYCustomMaterialSymbols.Rounded.TranslateCircle,
             contentDescription = stringResource(SYMR.strings.translation_translated),
             modifier = Modifier.size(IndicatorSize),
-            tint = MaterialTheme.colorScheme.primary,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             DropdownMenuItem(
@@ -268,7 +271,7 @@ private fun FailedButton(enabled: Boolean, item: QueuedTranslation, bt: Backgrou
     var details by remember { mutableStateOf(false) }
     ButtonBox(enabled, modifier, onClick = { bt.retry(item.chapterId) }, onLongClick = { details = true }) {
         Icon(
-            imageVector = SYMaterialSymbols.Rounded.Translate,
+            imageVector = SYCustomMaterialSymbols.Rounded.TranslateCircleOutline,
             contentDescription = stringResource(SYMR.strings.translation_failed),
             modifier = Modifier.size(IndicatorSize),
             tint = MaterialTheme.colorScheme.error,

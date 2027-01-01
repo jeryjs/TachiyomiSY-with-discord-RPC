@@ -39,6 +39,7 @@ dependencies {
     implementation(projects.presentationCore)
     implementation(projects.icons.materialSymbols)
     implementation(projects.iconsSy.materialSymbols)
+    implementation(projects.iconsSy.customMaterialSymbols)
     implementation(projects.core.metro)
 
     implementation(libs.bundles.kotlinx.coroutines)

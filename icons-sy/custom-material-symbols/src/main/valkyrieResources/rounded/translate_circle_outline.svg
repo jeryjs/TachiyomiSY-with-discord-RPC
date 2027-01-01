@@ -1,0 +1,6 @@
+<!--
+  Sumi 'translate_circle_outline': 2dp outlined circle (same ring as Material Symbols Rounded 'error')
+  with Material Symbols Rounded 'translate' inside.
+  Glyph: Copyright (C) Google LLC, SPDX-License-Identifier: Apache-2.0
+-->
+<svg xmlns="http://www.w3.org/2000/svg" height="24" viewBox="0 -960 960 960" width="24"><path fill-rule="evenodd" d="M480-880a400 400 0 1 0 0 800a400 400 0 1 0 0-800ZM480-800a320 320 0 1 0 0 640a320 320 0 1 0 0-640ZM551.5 -341l-17 48.5q-2 5.5 -7 9t-11 3.5q-10 0 -16.25 -8.25T498 -306.5l76 -201q2.5 -5.5 7.5 -9t11 -3.5h15q6 0 11 3.5t7.5 9l76 201.5q4 9.5 -2 17.75T684 -280q-6.5 0 -11.25 -3.5T665.5 -293l-17 -48H551.5ZM431 -440.5L344 -354q-5.5 5.5 -13.75 5.75T316 -354q-5.5 -5.5 -5.5 -14t5.5 -14l87 -87q-17.5 -17.5 -31.75 -40T345 -560h42q10 19.5 20 34t24 29q16.5 -16.5 34.25 -46.25T492 -600H290q-8.5 0 -14.25 -5.75T270 -620q0 -8.5 5.75 -14.25T290 -640h120v-20q0 -8.5 5.75 -14.25T430 -680q8.5 0 14.25 5.75T450 -660v20h120q8.5 0 14.25 5.75T590 -620q0 8.5 -5.75 14.25T570 -600h-38q-10.5 36 -31.5 74t-41.5 58l48 49l-15 41l-61 -62.5Zm133 64.5h72l-36 -102l-36 102Z"/></svg>

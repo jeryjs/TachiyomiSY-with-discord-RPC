@@ -2,9 +2,7 @@ package eu.kanade.tachiyomi.translation
 
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Assertions.assertArrayEquals
-import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
-import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -52,15 +50,5 @@ class OverlayMappingTest {
         // crop known but SSIV shows the whole image (crop found nothing): ignore it
         assertTrue(OverlayMapping.pager(intArrayOf(10, 10, 1, 1), 1000, 1500, 1000, 1500, false, 1f, 0f, 0f, out, crop))
         assertArrayEquals(floatArrayOf(10f, 10f, 11f, 11f), out, 0f)
-    }
-
-    @Test
-    fun `ssiv crop matches the decoder arithmetic`() {
-        assertEquals(1, OverlayMapping.ssivSample(1000, 1500))
-        assertEquals(2, OverlayMapping.ssivSample(2000, 3000))
-        assertArrayEquals(intArrayOf(10, 20, 900, 1400), OverlayMapping.ssivCrop(1000, 1500, 1, 1000, 1500, intArrayOf(10, 20, 900, 1400)))
-        // s=2: pad 1 frame px, scale back, clamp to the image
-        assertArrayEquals(intArrayOf(18, 0, 1982, 3000), OverlayMapping.ssivCrop(2000, 3000, 2, 1000, 1500, intArrayOf(10, 0, 990, 1500)))
-        assertNull(OverlayMapping.ssivCrop(1000, 1500, 1, 1000, 1500, intArrayOf(0, 0, 0, 0)))
     }
 }

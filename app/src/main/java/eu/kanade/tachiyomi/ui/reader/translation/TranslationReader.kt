@@ -4,9 +4,8 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.graphics.PointF
+import android.graphics.Rect
 import androidx.lifecycle.viewModelScope
-import ca.mpreg.imagedecoder.ImageDecoder
-import com.davemorrissey.labs.subscaleview.CropBorders
 import android.view.View
 import com.davemorrissey.labs.subscaleview.SubsamplingScaleImageView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -47,12 +46,16 @@ import java.util.WeakHashMap
 object TranslationReader {
 
 
-    /** Border-crop rect SSIV shows for a pager overlay (null = whole image / not known yet). */
-    private class CropBox {
-        @Volatile var rect: IntArray? = null
+    /** Whether a pager holder's SSIV shows its page bytes as they are (not split, rotated, merged or given a margin). */
+    private class Shown {
+        var asIs = false
     }
 
-    private val pagerCrops = WeakHashMap<StreamOverlay, CropBox>()
+    private val pagerShown = WeakHashMap<StreamOverlay, Shown>()
+
+    /** A view rect far larger than any screen: SSIV clamps it to the whole region it shows. */
+    private val everything = Rect(-HUGE, -HUGE, HUGE, HUGE)
+    private const val HUGE = 1 shl 24
 
     /** The prefetch wait of each reader; replaced on every page change. */
     private val prefetchJobs = WeakHashMap<ReaderViewModel, Job>()
@@ -86,10 +89,20 @@ object TranslationReader {
         return combine(page.statusFlow, vm.readerTranslation.pageVersion(p.chapter.chapter.id, p.index)) { s, _ -> s }
     }
 
+    /**
+     * Pager hook, right before SSIV gets the image: [asIs] = the holder passes the page bytes through
+     * unchanged. Otherwise (split, rotated, merged, margin) the overlay stays hidden and only the final swap shows.
+     */
+    fun pagerShownAsIs(overlay: StreamOverlay, asIs: Boolean) {
+        pagerShown[overlay]?.asIs = asIs
+        overlay.invalidate()
+    }
+
     /** The live overlay of one holder's [host]. Pager maps through SSIV, webtoon by width. */
     fun overlay(host: ReaderPageImageView, vm: ReaderViewModel, webtoon: Boolean): StreamOverlay {
         val pt = PointF()
-        val box = if (webtoon) null else CropBox()
+        val file = Rect()
+        val shown = if (webtoon) null else Shown()
         val mapper = if (webtoon) {
             TranslationOverlayView.Mapper { rect, w, h, out ->
                 val v = host.translationPageView as? WebtoonStripImageView ?: return@Mapper false
@@ -98,8 +111,14 @@ object TranslationReader {
         } else {
             TranslationOverlayView.Mapper { rect, w, h, out ->
                 val v = host.translationPageView as? SubsamplingScaleImageView ?: return@Mapper false
-                val crop = box?.rect
-                if (!v.isReady || v.sourceToViewCoord(0f, 0f, pt) == null) return@Mapper false
+                if (shown?.asIs != true || !v.isReady || v.sourceToViewCoord(0f, 0f, pt) == null) return@Mapper false
+                // crop_borders: SSIV shows a region of the image; its public file rect = that region in image pixels
+                val crop = if (v.sWidth != w || v.sHeight != h) {
+                    v.viewToFileRect(everything, file)
+                    intArrayOf(file.left, file.top, file.width(), file.height())
+                } else {
+                    null
+                }
                 OverlayMapping.pager(
                     rect, w, h, v.sWidth, v.sHeight,
                     rotated = v.imageRotation.rotation != 0,
@@ -119,7 +138,7 @@ object TranslationReader {
             { vm.readerTranslation.prefs.markPosition.get() },
         )
         host.translationStateChanged = overlay::invalidate
-        if (box != null) pagerCrops[overlay] = box
+        if (shown != null) pagerShown[overlay] = shown
         return overlay
     }
 
@@ -175,7 +194,6 @@ object TranslationReader {
         }
         if (animated) return original.also { overlay?.stop() }
         if (overlay != null && rt.prefs.stream.get()) {
-            pagerCrops[overlay]?.let { box -> trackCrop(vm, box, overlay, bytes) }
             overlay.start(key, rt.prefs.debugBoxes.get(), { rt.translator.stream(key, rt.visibleFlow(key)) { bytes } }) { rt.refresh(key) }
             return { bytes.inputStream() }
         }
@@ -188,30 +206,6 @@ object TranslationReader {
                 d.open
             }
             is ReaderTranslation.Display.Failed -> throw TranslationPageException(d.failed)
-        }
-    }
-
-    /**
-     * with crop_borders the pager shows SSIV's cropped region; compute the same rect (same
-     * library calls and sampling as SSIV's Decoder) off the main thread, then redraw the overlay.
-     */
-    private fun trackCrop(vm: ReaderViewModel, box: CropBox, overlay: StreamOverlay, bytes: ByteArray) {
-        box.rect = null
-        if (!vm.readerPreferences.cropBorders.get()) return
-        vm.viewModelScope.launch(Dispatchers.Default) {
-            val rect = runCatching { ssivCrop(bytes) }.getOrNull()
-            withContext(Dispatchers.Main) {
-                box.rect = rect
-                overlay.invalidate()
-            }
-        }
-    }
-
-    private fun ssivCrop(bytes: ByteArray): IntArray? = ImageDecoder.open(bytes.inputStream()).use { d ->
-        if (d.isHdr) return null
-        val s = OverlayMapping.ssivSample(d.width, d.height)
-        d.decode(null, s).use { f ->
-            OverlayMapping.ssivCrop(d.width, d.height, s, f.width, f.height, CropBorders.findCropBorders(f.toByteArray(), f.width, f.height))
         }
     }
 

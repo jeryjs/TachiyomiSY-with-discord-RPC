@@ -219,6 +219,9 @@ class PagerPageHolder(
             }
             withContext(Dispatchers.Main) {
                 /* Sumi --> */ swap.cover() /* Sumi <-- */
+                // Sumi -->
+                TranslationReader.pagerShownAsIs(translationOverlay, source === buffer)
+                // Sumi <--
                 setImage(
                     source,
                     isAnimated,

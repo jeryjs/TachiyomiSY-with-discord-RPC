@@ -699,7 +699,7 @@ When this option is disabled, the gestures still work the same way, but those in
     <string name="translation_endpoint_summary">Shown on the PC when the server starts, e.g. http://192.168.1.10:5031</string>
     <string name="translation_token_summary">Shown on the PC next to the address. Kept private on this phone.</string>
     <string name="translation_guide_title">Getting started</string>
-    <string name="translation_guide_intro">Pages are translated by Sumi, a free program that runs on your own PC.</string>
+    <string name="translation_guide_intro">Pages are translated by Sumi, a free program that runs on your own PC. Translating right on your phone, no PC needed, is in the works.</string>
     <string name="translation_guide_step_install">1. On the PC, install Sumi and start it with: sumi serve</string>
     <string name="translation_guide_step_network">2. Connect this phone to the same Wi-Fi as the PC.</string>
     <string name="translation_guide_step_pair">3. Tap the scan icon in Server address below and scan the QR code on the PC. The connection test runs by itself.</string>

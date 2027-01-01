@@ -7,6 +7,7 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -156,8 +157,16 @@ class SumiJobClient(
      * GET /v1/jobs/{id}/events?inline=N as parsed events, ending after `done`/`failed`. A dropped stream
      * reconnects at once; every connect starts with a full `snapshot` (PROTOCOL "Stateless reconnect").
      * The server sets no SSE ids today; if one ever does, it is echoed back as Last-Event-ID.
+     *
+     * A read timeout (no event or ping for [SSE_READ_S]: a CPU server too busy to write) switches to
+     * long-polling GET /v1/jobs/{id}?wait until the job ends, instead of failing the page.
      */
-    fun events(id: String, inlineBytes: Long, resubmit: (suspend () -> String)? = null): Flow<SumiStreamEvent> = flow {
+    fun events(
+        id: String,
+        inlineBytes: Long,
+        resubmit: (suspend () -> String)? = null,
+        onPoll: () -> Unit = {},
+    ): Flow<SumiStreamEvent> = flow {
         var jobId = id
         var lastId: String? = null
         var drops = 0
@@ -186,6 +195,11 @@ class SumiJobClient(
                 e
             }
             if (terminal) return@flow
+            if (dropped?.failure?.code == "timeout") {
+                onPoll()
+                emitAll(pollEvents(jobId, if (resubmitted) null else resubmit))
+                return@flow
+            }
             if (progressed) drops = 0
             if (++drops > MAX_RECONNECTS) {
                 throw dropped ?: SumiException(
@@ -194,6 +208,49 @@ class SumiJobClient(
             }
             // back off while the server is down/restarting (immediate retries burned all attempts)
             kotlinx.coroutines.delay(minOf(RECONNECT_BASE_MS shl (drops - 1), RECONNECT_MAX_MS))
+        }
+    }
+
+    /**
+     * SSE fallback: long-poll until terminal, as stage/done/failed events. Transient errors back off (same
+     * budget as reconnects); a job the server forgot is resubmitted once via [resubmit].
+     */
+    private fun pollEvents(id: String, resubmit: (suspend () -> String)?): Flow<SumiStreamEvent> = flow {
+        var jobId = id
+        var resubmitted = resubmit == null
+        var drops = 0
+        var stage: String? = null
+        var queue: Int? = null
+        while (true) {
+            val s = try {
+                jobState(jobId, POLL_WAIT_S).also { drops = 0 }
+            } catch (e: SumiException) {
+                when {
+                    e.failure.code == "not_found" && !resubmitted -> {
+                        resubmitted = true
+                        jobId = resubmit!!()
+                        continue
+                    }
+                    e.failure.code in RECONNECT_CODES && ++drops <= MAX_RECONNECTS -> {
+                        kotlinx.coroutines.delay(minOf(RECONNECT_BASE_MS shl (drops - 1), RECONNECT_MAX_MS))
+                        continue
+                    }
+                    else -> throw e
+                }
+            }
+            if (!s.isTerminal && (s.stage != stage || s.queuePosition != queue)) {
+                stage = s.stage
+                queue = s.queuePosition
+                emit(SumiStreamEvent.Stage(s.stage, s.queuePosition))
+            }
+            if (!s.isTerminal) continue
+            val result = s.result
+            when {
+                s.state == "done" && result != null -> emit(SumiStreamEvent.Done(result, s.partial))
+                s.error != null -> emit(SumiStreamEvent.Failed(s.error))
+                else -> throw SumiException(SumiFailure("invalid_response", "Server returned an unexpected response"))
+            }
+            return@flow
         }
     }
 
@@ -272,7 +329,10 @@ class SumiJobClient(
         private const val CALL_SLACK_S = 30L
 
         /** Server pings every 15 s (PROTOCOL); three missed pings = dead stream. */
-        private const val SSE_READ_S = 45L
+        internal var SSE_READ_S = 45L
+
+        /** Long-poll wait of the SSE fallback (server clamps to its max_wait_s). */
+        internal var POLL_WAIT_S = 30
 
         /** ~25 s of retries at <= 1 s apart: a restarted server is picked up within about a second. */
         private const val MAX_RECONNECTS = 25

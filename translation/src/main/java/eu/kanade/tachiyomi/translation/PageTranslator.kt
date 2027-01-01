@@ -290,7 +290,7 @@ class PageTranslator(
             }
             // a restarted server forgot the job -> submit again once (same sha/options) and keep streaming
             val resubmit: suspend () -> String = { cl.submit(p.sha, { p.upload }, p.request, confidentPut = false).id.also { jobId = it } }
-            cl.events(st.id, inlineLimit(), resubmit).collect { ev ->
+            cl.events(st.id, inlineLimit(), resubmit, onPoll = { trace(tag + "sse-timeout long-poll ms=" + ms()) }).collect { ev ->
                 when (ev) {
                     is SumiStreamEvent.Snapshot -> {
                         val s = ev.snapshot

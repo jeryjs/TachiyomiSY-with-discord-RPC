@@ -114,6 +114,8 @@ class PageTranslator(
         val width: Int,
         val height: Int,
         val request: SumiJobRequest,
+        /** The chapter's cache epoch when the work started: a delete meanwhile drops the result. */
+        val epoch: Int,
     )
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -489,6 +491,7 @@ class PageTranslator(
     }
 
     private fun prepare(key: PageKey, bytes: () -> ByteArray, priority: String): Prepared {
+        val epoch = cache.epoch(key.chapterId)
         val t0 = System.nanoTime()
         val original = bytes()
         val t1 = System.nanoTime()
@@ -530,7 +533,7 @@ class PageTranslator(
             priority = priority,
         )
         val (w, h) = bounds(upload)
-        return Prepared(sha, upload, fmt, optionsKey(), w, h, req)
+        return Prepared(sha, upload, fmt, optionsKey(), w, h, req, epoch)
     }
 
     private suspend fun finish(
@@ -569,7 +572,7 @@ class PageTranslator(
         synchronized(recent) { recent[k] = p.optionsKey to result }
         scope.launch {
             val w = System.nanoTime()
-            cache.put(key.ref, entry, result)
+            cache.put(key.ref, entry, result, p.epoch)
             trace("p=" + key.pageIndex + " cache-write ms=" + (System.nanoTime() - w) / 1_000_000 + " (off the swap path)")
         }
         return PageTranslation.Done({ result.inputStream() }, false, millis())

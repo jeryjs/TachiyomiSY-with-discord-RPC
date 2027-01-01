@@ -119,6 +119,19 @@ class TranslationCacheTest {
     }
 
     @Test
+    fun `a page finishing after its chapter was deleted is not written back`() {
+        val c = cache()
+        c.put(ref(1), entry(0), byteArrayOf(1))
+        val started = c.epoch(1)
+        c.deleteChapters(listOf(ref(1)))
+        c.put(ref(1), entry(1), byteArrayOf(2), started)
+        assertFalse(File(downloads, "S (JA).translation").exists())
+        // work started after the delete stores normally
+        c.put(ref(1), entry(2), byteArrayOf(3), c.epoch(1))
+        assertTrue(File(downloads, "S (JA).translation/Manga/Ch 1/2.webp").isFile)
+    }
+
+    @Test
     fun `deleting the last chapter translation removes the empty manga and source dirs`() {
         val c = cache()
         c.put(ref(1), entry(0), byteArrayOf(1))

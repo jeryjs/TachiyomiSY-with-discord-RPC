@@ -48,6 +48,12 @@ class TranslationCache(
     /** Resolved downloaded chapter dirs (SAF lookups are binder calls). */
     private val dirs = HashMap<Long, UniFile>()
 
+    /** Bumped when a chapter's translations are deleted: a write started before that is dropped, not resurrected. */
+    private val epochs = HashMap<Long, Int>()
+
+    /** The chapter's delete epoch; take it before the work whose result goes to [put]. */
+    fun epoch(chapterId: Long): Int = synchronized(lock) { epochs[chapterId] ?: 0 }
+
     /** Downloaded chapters the id fallback did not find this session. */
     private val absent = HashSet<Long>()
 
@@ -116,8 +122,10 @@ class TranslationCache(
         f
     }
 
-    fun put(ref: ChapterRef, entry: Entry, bytes: ByteArray) {
+    /** Stores one page; skipped when the chapter was deleted since [epoch] was taken (null = always store). */
+    fun put(ref: ChapterRef, entry: Entry, bytes: ByteArray, epoch: Int? = null) {
         synchronized(lock) {
+            if (epoch != null && epoch != (epochs[ref.chapterId] ?: 0)) return
             val dir = chapterDir(ref, true) ?: return
             val idx = loadIndex(ref)
             idx.entries[entry.page]?.let { old ->
@@ -152,6 +160,7 @@ class TranslationCache(
                 chapterDir(r, false)?.delete()
             }
             dirs.remove(ref.chapterId)
+            epochs[ref.chapterId] = (epochs[ref.chapterId] ?: 0) + 1
         }
         refs.mapNotNullTo(HashSet()) { it.path?.dropLast(1) }.forEach { path -> resolve(path, false)?.let(::deleteIfEmpty) }
     }
@@ -169,6 +178,7 @@ class TranslationCache(
             if (id != null) {
                 indexes.remove(false to id)
                 dirs.remove(id)
+                epochs[id] = (epochs[id] ?: 0) + 1
             }
         }
         deleteIfEmpty(mangaDir)

@@ -111,6 +111,19 @@ object SumiSourceLang {
     }
 }
 
+/**
+ * `options.target_lang`: the chosen target if the server lists it, else the server's default. A
+ * target saved from an older server list (es, fr, ...) that the server no longer offers would
+ * otherwise fail every page with 400.
+ */
+object SumiTargetLang {
+    fun resolve(chosen: String, supported: List<String>, serverDefault: String?): String {
+        if (supported.isEmpty()) return chosen
+        supported.firstOrNull { it.equals(chosen.trim(), ignoreCase = true) }?.let { return it }
+        return serverDefault?.takeIf { it.isNotBlank() } ?: supported.first()
+    }
+}
+
 /** Auto rule: send the original unless a re-encode at the shared format/quality is smaller. */
 object UploadRule {
     fun interface Encoder {

@@ -510,14 +510,16 @@ class PageTranslator(
             "p=" + key.pageIndex + " read ms=" + (t1 - t0) / 1_000_000 + " encode ms=" + (t2 - t1) / 1_000_000 +
                 " sha ms=" + (System.nanoTime() - t2) / 1_000_000 + " orig=" + original.size + " up=" + upload.size,
         )
+        val info = SumiInfoCache.decode(prefs.infoCache.get())
         val req = SumiJobRequest(
             image = SumiImageRef(sha),
             options = SumiJobOptions(
-                sourceLang = SumiSourceLang.resolve(
-                    key.sourceLang,
-                    SumiInfoCache.decode(prefs.infoCache.get())?.languages?.source.orEmpty(),
+                sourceLang = SumiSourceLang.resolve(key.sourceLang, info?.languages?.source.orEmpty()),
+                targetLang = SumiTargetLang.resolve(
+                    prefs.targetLanguage.get(),
+                    info?.languages?.target.orEmpty(),
+                    info?.defaults?.targetLang,
                 ),
-                targetLang = prefs.targetLanguage.get(),
                 format = fmt,
                 quality = q,
                 debugBoxes = prefs.debugBoxes.get().takeIf { it },

@@ -162,6 +162,21 @@ class SumiProtocolTest {
         assertEquals("auto", SumiSourceLang.resolve("all", supported))
         assertEquals("auto", SumiSourceLang.resolve(null, supported))
         assertEquals("auto", SumiSourceLang.resolve("ja", emptyList()))
+        // L1: es/fr/pt/ru resolve once the server lists them
+        val more = listOf("ja", "zh", "ko", "es", "fr", "pt", "ru", "en")
+        assertEquals("pt", SumiSourceLang.resolve("pt-BR", more))
+        assertEquals("ru", SumiSourceLang.resolve("ru", more))
+        assertEquals("es", SumiSourceLang.resolve("es-419", more))
+    }
+
+    @Test
+    fun `target lang falls back to the server default when no longer offered`() {
+        assertEquals("en", SumiTargetLang.resolve("en", listOf("en"), "en"))
+        assertEquals("en", SumiTargetLang.resolve("es", listOf("en"), "en"))
+        assertEquals("en", SumiTargetLang.resolve("pt-BR", listOf("en"), null))
+        assertEquals("es", SumiTargetLang.resolve("es", listOf("en", "es"), "en"))
+        // no server info yet: keep the choice
+        assertEquals("es", SumiTargetLang.resolve("es", emptyList(), null))
     }
 
     @Test

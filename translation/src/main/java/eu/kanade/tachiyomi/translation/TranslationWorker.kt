@@ -6,6 +6,7 @@ import android.content.pm.ServiceInfo
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.os.Build
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
@@ -142,15 +143,30 @@ class TranslationWorker(context: Context, params: WorkerParameters) : CoroutineW
         fun start(context: Context, wifiOnly: Boolean) {
             val request = OneTimeWorkRequestBuilder<TranslationWorker>()
                 .addTag(TAG)
-                .setConstraints(
-                    Constraints.Builder()
-                        .setRequiredNetworkType(if (wifiOnly) NetworkType.UNMETERED else NetworkType.CONNECTED)
-                        .build(),
-                )
+                .setConstraints(constraints(wifiOnly))
                 .build()
             // Only called when no run is picking up chapters (see BackgroundTranslation.start), so replacing
             // never interrupts work; it also restarts a worker that is just finishing.
             WorkManager.getInstance(context).enqueueUniqueWork(TAG, ExistingWorkPolicy.REPLACE, request)
+        }
+
+        /**
+         * Wi-Fi only means the Wi-Fi or Ethernet transport, as [networkIssue] and the downloader check it, not
+         * "unmetered": a metered Wi-Fi (phone hotspot) must not hold the worker back forever.
+         */
+        internal fun constraints(wifiOnly: Boolean): Constraints {
+            val builder = Constraints.Builder()
+            if (!wifiOnly) return builder.setRequiredNetworkType(NetworkType.CONNECTED).build()
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return builder.setRequiredNetworkType(NetworkType.UNMETERED).build()
+            val wifi = NetworkRequest.Builder()
+                .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                .removeCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+                // a VPN on top of Wi-Fi (Tailscale to the PC) must still count; the builder requires NOT_VPN by default
+                .removeCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+                .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
+                .addTransportType(NetworkCapabilities.TRANSPORT_ETHERNET)
+                .build()
+            return builder.setRequiredNetworkRequest(wifi, NetworkType.UNMETERED).build()
         }
 
         fun stop(context: Context) {

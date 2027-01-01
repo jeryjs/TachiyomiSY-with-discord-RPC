@@ -791,6 +791,7 @@ When this option is disabled, the gestures still work the same way, but those in
     <string name="translation_error_details">Details</string>
     <string name="translation_notification_channel">Translation</string>
     <string name="translation_notification_translating">Translating chapters</string>
+    <string name="translation_notification_progress">%1$s (%2$d of %3$d pages)</string>
     <string name="translation_prefetch_pages">Prefetch-translate pages ahead</string>
     <string name="translation_prefetch_next_chapter">Also prefetch-translate next chapter</string>
     <string name="translation_storage">Storage</string>

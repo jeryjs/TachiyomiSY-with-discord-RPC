@@ -81,7 +81,12 @@ class TranslationWorker(context: Context, params: WorkerParameters) : CoroutineW
                 bt.queue.queue.map { q ->
                     q.firstNotNullOfOrNull { it.state as? QueuedTranslation.State.Running }?.let { r ->
                         val item = q.first { it.state === r }
-                        item.task.chapterName + " " + r.done + "/" + r.total
+                        applicationContext.stringResource(
+                            SYMR.strings.translation_notification_progress,
+                            item.task.chapterName,
+                            r.done,
+                            r.total,
+                        )
                     }
                 }.distinctUntilChanged().collect { text ->
                     runCatching { setForeground(foregroundInfo(text)) }

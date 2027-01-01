@@ -182,7 +182,10 @@ class TranslationMarkView(context: Context) : View(context) {
         fadeMs = ImageSwap.fadeMillis(context, ImageSwap.PATCH_FADE_MS)
         if (fadeMs == 0L) return hide()
         animate().cancel()
-        animate().alpha(0f).setStartDelay(fadeMs).setDuration(fadeMs).withLayer().withEndAction { hide() }.start()
+        // No withLayer(): the swap usually lands inside the start delay, and cancelling a delayed
+        // animator still fires its start actions, so the layer was built and then dropped unused
+        // (HWUI "Incorrectly called buildLayer"). A 20 dp ring gains nothing from a layer anyway.
+        animate().alpha(0f).setStartDelay(fadeMs).setDuration(fadeMs).withEndAction { hide() }.start()
         invalidate()
     }
 
